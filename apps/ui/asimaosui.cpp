@@ -1,6 +1,7 @@
 #include "asimaosui.h"
 #include "iconprovider.h"
 
+#include <QDir>
 #include <QFont>
 #include <QFontDatabase>
 #include <QGuiApplication>
@@ -45,17 +46,24 @@ void preApplicationSetup()
 
 void applicationSetup()
 {
-    // On Asima OS (KDE Plasma) the platform theme provides Breeze. Elsewhere, fall back to it.
-    if (QIcon::themeName().isEmpty() || QIcon::themeName() == QLatin1String("hicolor"))
+    // On Asima OS (KDE Plasma) the platform theme provides Breeze, or the person's own icons.
+    // Elsewhere, fall back to Breeze: GNOME's Adwaita lacks most of the names the apps use.
+    const QString iconTheme = QIcon::themeName();
+    if (iconTheme.isEmpty() || iconTheme == QLatin1String("hicolor") || iconTheme == QLatin1String("Adwaita"))
         QIcon::setThemeName(QStringLiteral("breeze"));
     // Without a desktop platform theme (Asima Rescue on the framebuffer, linuxfb) Qt searches only
-    // its own resources for icon themes: add the system's icon folders.
+    // its own resources for icon themes: add the system's icon folders. Then the icons an app
+    // carries itself (Asima Hub's AppImage: <prefix>/share/icons next to <prefix>/bin), for what
+    // the system lacks.
     QStringList iconPaths = QIcon::themeSearchPaths();
     const QStringList dataDirs = qEnvironmentVariable("XDG_DATA_DIRS", QStringLiteral("/usr/local/share:/usr/share"))
                                      .split(QLatin1Char(':'), Qt::SkipEmptyParts);
     for (const QString &dir : dataDirs)
         if (!iconPaths.contains(dir + QStringLiteral("/icons")))
             iconPaths.append(dir + QStringLiteral("/icons"));
+    const QString ownIcons = QDir::cleanPath(QCoreApplication::applicationDirPath() + QStringLiteral("/../share/icons"));
+    if (!iconPaths.contains(ownIcons) && QDir(ownIcons).exists())
+        iconPaths.append(ownIcons);
     QIcon::setThemeSearchPaths(iconPaths);
 
     // Asima OS ships Noto Sans as the system font; use it explicitly for consistent metrics.

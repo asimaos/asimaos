@@ -118,7 +118,7 @@ DPage {
         Layout.fillWidth: true
         title: qsTr("Look from Asima Hub: %1").arg(Backend.look.title || "")
         subtitle: qsTr("In your home folder only. Undo takes it out and puts your earlier look back.")
-        icon: "preferences-desktop-theme-global"
+        icon: "draw-brush"
         tone: "info"
         actions: [ DButton { text: qsTr("Undo"); variant: "ghost"; iconName: "edit-undo"; onClicked: Backend.requestUndoLook() } ]
     }

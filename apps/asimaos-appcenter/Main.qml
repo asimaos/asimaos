@@ -208,7 +208,7 @@ B.ApplicationWindow {
                 title: qsTr("Change your desktop's look?"),
                 text: qsTr("Asima Hub asks to apply %1: %2. It goes into your home folder only, and Undo puts your earlier look back.")
                       .arg(look.title).arg(look.parts.map(p => p.name).join(", ")),
-                icon: "preferences-desktop-theme-global",
+                icon: "draw-brush",
                 confirmText: qsTr("Apply")
             }, () => Backend.applyLook(look))
         }
