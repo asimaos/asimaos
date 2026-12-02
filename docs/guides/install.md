@@ -19,3 +19,10 @@ never shares a disk with Windows.
    Asima OS key: see [the blue screen](approve-the-key.md).
 
 After the first start, Asima Maintenance → Overview shows that everything is in order.
+
+## First step after installing: get Asima Hub
+
+Asima Hub isn't part of the system, so get it first: Asima Manager → Home → **Get Asima Hub**, and
+Asima App Center installs it. It tells you when a new version of Asima OS is out and downloads it
+for Asima Updater, and it offers groups of apps that go well together and a new look for the
+desktop.
