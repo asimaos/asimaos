@@ -194,5 +194,31 @@ B.ApplicationWindow {
     Connections {
         target: Backend
         function onToast(message, tone) { toast.show(message, tone) }
+        // Asima Hub's requests: nothing changes before the person says so.
+        function onInstallRequested(items) {
+            win.confirm({
+                title: qsTr("Install these apps?"),
+                text: qsTr("Asima Hub asks to install:") + "\n" + items.map(i => "•  " + i.name).join("\n"),
+                icon: "download",
+                confirmText: qsTr("Install")
+            }, () => Backend.installAll(items))
+        }
+        function onLookRequested(look) {
+            win.confirm({
+                title: qsTr("Change your desktop's look?"),
+                text: qsTr("Asima Hub asks to apply %1: %2. It goes into your home folder only, and Undo puts your earlier look back.")
+                      .arg(look.title).arg(look.parts.map(p => p.name).join(", ")),
+                icon: "preferences-desktop-theme-global",
+                confirmText: qsTr("Apply")
+            }, () => Backend.applyLook(look))
+        }
+        function onUndoLookRequested() {
+            win.confirm({
+                title: qsTr("Put your earlier look back?"),
+                text: qsTr("%1 is taken out of your home folder, and your look is as it was before.").arg(Backend.look.title),
+                icon: "edit-undo",
+                confirmText: qsTr("Undo")
+            }, () => Backend.undoLook())
+        }
     }
 }

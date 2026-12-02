@@ -112,6 +112,17 @@ DPage {
         }
     }
 
+    // The look Asima Hub applied ("Reinvent Asima OS UI"): undone here too.
+    Card {
+        visible: !!Backend.look.id
+        Layout.fillWidth: true
+        title: qsTr("Look from Asima Hub: %1").arg(Backend.look.title || "")
+        subtitle: qsTr("In your home folder only. Undo takes it out and puts your earlier look back.")
+        icon: "preferences-desktop-theme-global"
+        tone: "info"
+        actions: [ DButton { text: qsTr("Undo"); variant: "ghost"; iconName: "edit-undo"; onClicked: Backend.requestUndoLook() } ]
+    }
+
     // AppImages updated from their own update information (GearLever's way): keep the one before.
     Card {
         Layout.fillWidth: true

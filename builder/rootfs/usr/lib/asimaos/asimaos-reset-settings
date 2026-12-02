@@ -27,9 +27,10 @@ CONFIG_ALSO=(kdeglobals kwinoutputconfig.json mimeapps.list Trolltech.conf QtPro
 # display layout, System Monitor's pages, the sound devices' state, every app's *staterc; and the
 # add-ons (Plasma's themes and widgets, colour schemes, window decorations, KWin scripts and
 # effects, icons and cursors, wallpapers, GTK themes, service menus, and the list of what
-# "Get New Stuff" installed).
+# "Get New Stuff" installed), with Asima App Center's note of the look Asima Hub applied.
 SHARE_ALSO=(konsole kxmlgui5 user-places.xbel kscreen plasma-systemmonitor dolphin
-    plasma color-schemes aurorae kwin icons wallpapers themes kio/servicemenus knewstuff3)
+    plasma color-schemes aurorae kwin icons wallpapers themes kio/servicemenus knewstuff3
+    asimaos-appcenter/look.json)
 STATE_ALSO=(wireplumber)
 # The older places for icons, cursors and GTK themes, right in the home folder.
 HOME_ALSO=(.icons .themes)

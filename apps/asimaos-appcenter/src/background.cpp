@@ -8,6 +8,8 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QGuiApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QQuickWindow>
 #include <QTimer>
 
@@ -102,16 +104,45 @@ void Background::Open(const QString &page, const QString &file, bool updateAll, 
     }
     if (updateAll)
         m_engine->updateAll();
+    if (m_window && !show.isEmpty())
+        m_window->setProperty("page", show);
+    present(token);
+}
+
+void Background::present(const QString &token)
+{
     if (!m_window)
         return;
-    if (!show.isEmpty())
-        m_window->setProperty("page", show);
     // Qt's Wayland platform hands this token to the compositor on the next activation.
     if (!token.isEmpty())
         qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
     m_window->show();
     m_window->raise();
     m_window->requestActivate();
+}
+
+void Background::Install(const QStringList &apps, const QString &token)
+{
+    present(token);
+    m_engine->requestInstall(apps);
+}
+
+void Background::ApplyLook(const QString &look, const QString &token)
+{
+    present(token);
+    m_engine->requestLook(look);
+}
+
+void Background::UndoLook(const QString &token)
+{
+    present(token);
+    m_engine->requestUndoLook();
+}
+
+QString Background::Look()
+{
+    const QVariantMap look = m_engine->look();
+    return look.isEmpty() ? QString() : QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(look)).toJson(QJsonDocument::Compact));
 }
 
 void Background::windowShown(bool visible)

@@ -92,6 +92,9 @@ class AppCenterEngine : public QObject
     // What App Center installed, updated and removed, newest first (Stable 1.12): [{ when, title,
     // message, ok }].
     Q_PROPERTY(QVariantList history READ history NOTIFY historyChanged)
+    // The look Asima Hub applied ("Reinvent Asima OS UI", look.cpp): { id, title }; empty when
+    // none is (or it was undone).
+    Q_PROPERTY(QVariantMap look READ look NOTIFY lookChanged)
 
 public:
     static inline AppCenterEngine *instance = nullptr;
@@ -182,6 +185,17 @@ public:
     void checkUpdatesQuietly(std::function<void(int)> done);
     void setDemoState(const QString &state);
 
+    // Asima Hub's requests (look.cpp), through App Center's session service: each is shown to the
+    // person first (installRequested, lookRequested, undoLookRequested), then done in the queue.
+    // apps: "flatpak:ID:Name"; look: the look's JSON from the Hub's signed feed.
+    void requestInstall(const QStringList &apps);
+    void requestLook(const QString &json);
+    Q_INVOKABLE void requestUndoLook();
+    Q_INVOKABLE void installAll(const QVariantList &items);
+    Q_INVOKABLE void applyLook(const QVariantMap &look);
+    Q_INVOKABLE void undoLook();
+    QVariantMap look() const;
+
 signals:
     void rowsChanged();
     void installedChanged();
@@ -191,6 +205,10 @@ signals:
     void sourcesChanged();
     void detailsChanged();
     void historyChanged();
+    void lookChanged();
+    void installRequested(const QVariantList &items);
+    void lookRequested(const QVariantMap &look);
+    void undoLookRequested();
     void toast(const QString &message, const QString &tone);
     // A change has ended (its title, and the sentence that says how): for the notification when
     // the window is closed.

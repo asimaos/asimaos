@@ -32,12 +32,21 @@ public slots:
     // From Asima Dev's Developer tools page (asimaos-appcenter --set-up KIND): sets a kind up in the
     // queue; without a window when none is open.
     Q_SCRIPTABLE void SetUp(const QString &kind);
+    // From Asima Hub (its sandbox reaches only this service): apps to install ("flatpak:ID:Name"),
+    // a look to apply (JSON from its signed feed) or the look to undo. Each opens the window and
+    // asks the person first.
+    Q_SCRIPTABLE void Install(const QStringList &apps, const QString &token);
+    Q_SCRIPTABLE void ApplyLook(const QString &look, const QString &token);
+    Q_SCRIPTABLE void UndoLook(const QString &token);
+    // The look Asima Hub applied, as JSON ({ id, title }), or "" when none is.
+    Q_SCRIPTABLE QString Look();
 
 public:
     // Started only to work (--set-up): no window; the app ends after its last change.
     void startHidden();
 
 private:
+    void present(const QString &token);   // the window, in front
     void windowShown(bool visible);
     void jobChanged();
     void jobFinished(const QString &title, const QString &message, bool ok);

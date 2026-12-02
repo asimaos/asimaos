@@ -4,9 +4,15 @@ Versions are `YYYY.MM.DD.N`. What works today and every test result: [docs/statu
 
 ## Unreleased
 
-Builds before the first public release were internal test builds.
+- Asima App Center does two jobs for Asima Hub, each after asking you: it installs the apps you
+  ticked in the Hub's app groups, and it applies the Hub's new look for the desktop ("Reinvent
+  Asima OS UI": a KDE global theme and its parts, KWin scripts and a few settings, into your home
+  folder only) or puts your earlier look back. Its session service starts when the Hub asks.
+- Reset settings also forgets the look Asima Hub applied.
 
-**For Stable 1.12** (in the source, not built yet):
+## 2026.12.02.1 (Stable 1.12)
+
+The first stable release. The builds between Beta 12 and it were internal test builds.
 
 - Hardware: HP, older Canon and Epson printers (HPLIP, Gutenprint); USB scanners for scanning
   apps from Flathub (SANE's device rules); rotation and light sensors; SIM-card laptops and USB

@@ -5,6 +5,7 @@ qt_add_executable(asimaos-appcenter
     src/snapd.h
     src/snapd.cpp
     src/appdetails.cpp
+    src/look.cpp
     src/background.h
     src/background.cpp
 )
@@ -37,3 +38,4 @@ target_link_libraries(asimaos-appcenter PRIVATE
 
 install(TARGETS asimaos-appcenter RUNTIME DESTINATION bin)
 install(FILES io.github.asimaos.AppCenter.desktop DESTINATION share/applications)
+install(FILES io.github.asimaos.AppCenter.service DESTINATION share/dbus-1/services)

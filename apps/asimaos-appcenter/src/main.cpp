@@ -121,11 +121,13 @@ int main(int argc, char *argv[])
     const QCommandLineOption stateOpt(QStringLiteral("state"), QStringLiteral("Demo state for screenshots: search, busy, file."), QStringLiteral("state"));
     const QCommandLineOption updateOpt(QStringLiteral("update-all"), QStringLiteral("Install every update."));
     const QCommandLineOption searchOpt(QStringLiteral("search"), QStringLiteral("Search every kind of software for TEXT."), QStringLiteral("text"));
+    const QCommandLineOption serviceOpt(QStringLiteral("service"),
+                                        QStringLiteral("Start without a window for a request on the session bus (D-Bus activation)."));
     const QCommandLineOption setUpOpt(QStringLiteral("set-up"), QStringLiteral("Set up a kind of software, without a window."), QStringLiteral("kind"));
     const QCommandLineOption sizeOpt(QStringLiteral("size"), QStringLiteral("Window size WxH."), QStringLiteral("size"));
     const QCommandLineOption delayOpt(QStringLiteral("delay"), QStringLiteral("Screenshot delay in ms."), QStringLiteral("ms"), QStringLiteral("1800"));
     const QCommandLineOption shotOpt(QStringLiteral("screenshot"), QStringLiteral("Render the window to a PNG and quit."), QStringLiteral("file"));
-    parser.addOptions({demoOpt, themeOpt, pageOpt, stateOpt, updateOpt, searchOpt, setUpOpt, sizeOpt, shotOpt, delayOpt});
+    parser.addOptions({demoOpt, themeOpt, pageOpt, stateOpt, updateOpt, searchOpt, serviceOpt, setUpOpt, sizeOpt, shotOpt, delayOpt});
     parser.addPositionalArgument(QStringLiteral("file"), QStringLiteral("An app file to install."));
     parser.process(app);
 
@@ -139,6 +141,8 @@ int main(int argc, char *argv[])
     const bool single = !demo && !parser.isSet(shotOpt) && bus.isConnected();
     const QString setUp = parser.value(setUpOpt);
     if (single && !bus.registerService(Background::service)) {
+        if (parser.isSet(serviceOpt))
+            return 0;   // already running: the request goes to that one
         QDBusMessage open = setUp.isEmpty()
             ? QDBusMessage::createMethodCall(Background::service, Background::path, Background::service, QStringLiteral("Open"))
             : QDBusMessage::createMethodCall(Background::service, Background::path, Background::service, QStringLiteral("SetUp"));
@@ -167,7 +171,9 @@ int main(int argc, char *argv[])
         backend.search(parser.value(searchOpt));
         page = QStringLiteral("store");
     }
-    const bool hidden = single && !setUp.isEmpty();
+    // Without a window: a set-up, or a start by the session bus (a request from Asima Hub opens
+    // the window itself).
+    const bool hidden = single && (!setUp.isEmpty() || parser.isSet(serviceOpt));
 
     QQmlApplicationEngine engine;
     AsimaUi::install(&engine);
