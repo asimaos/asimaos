@@ -175,6 +175,18 @@ pub async fn refresh_tpm_policy(root: &Root) {
     }
 }
 
+/// The person's order of the start menu (Asima Maintenance): `order` names "current", "backup"
+/// and "rescue", each once. Kept in loader.conf, so a factory reset forgets it.
+pub fn set_order(root: &Root, order: &str) -> Result<()> {
+    let Some(order) = boot::parse_order(order) else {
+        bail!("The order must name current, backup and rescue once each")
+    };
+    let _lock = lock_start_menu(root)?.context("An update is being installed: try again when it's done")?;
+    let esp = esp(root);
+    boot::write_loader_conf(&esp, boot::menu_shown(&esp), &order)?;
+    boot::apply_order(&esp)
+}
+
 /// `once`: start `version` at the next start only. Otherwise make it "current" in the start menu
 /// (going back to the backup swaps the two; a version that didn't finish starting, or a failed
 /// update, gets a fresh trial; keeping the backup after one that didn't finish starting makes that

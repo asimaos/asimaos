@@ -6,7 +6,6 @@ qt_add_executable(asimaos-gaming
     src/controllertester.cpp
     src/gamelibrary.h
     src/gamelibrary.cpp
-    src/benchmark.cpp
 )
 
 # The QML type registration (generated) includes the singletons' headers from src/.

@@ -5,7 +5,7 @@
 # game through its "reaper" with "AppId=N" on the command line: that is how the game is known, for
 # Flatpak Steam too. Profiles: ~/.config/asimaos-gaming/profiles/APPID.conf (Asima Gaming writes
 # them): NAME=, POWER= (power-saver, balanced, performance; empty keeps it), SCHEDULER= (lavd,
-# bpfland, default; empty keeps it), FPS= (only for the launch options Asima Gaming shows).
+# bpfland, default; empty keeps it).
 set -u
 dir=${XDG_CONFIG_HOME:-${HOME}/.config}/asimaos-gaming/profiles
 active='' before_power='' before_sched=''

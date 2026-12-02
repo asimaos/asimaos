@@ -37,7 +37,7 @@ DPage {
         else if (key === "previous")
             page.win.confirm({
                 title: qsTr("Start Asima OS %1?").arg(page.st.previousVersion),
-                text: qsTr("Once: the computer starts it this time only. From now on: it becomes the version that starts by itself, as in Asima Maintenance's Versions page. Nothing is deleted."),
+                text: qsTr("Once: the computer starts it this time only. From now on: it becomes the current version, as in Asima Maintenance's Versions page. Nothing is deleted."),
                 icon: "edit-undo-history", confirmText: qsTr("From now on"),
                 otherText: qsTr("Once")
             }, () => page.win.run("use-previous"), () => page.win.run("start-previous"))

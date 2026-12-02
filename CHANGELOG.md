@@ -24,8 +24,8 @@ Builds before the first public release were internal test builds.
   computer's Asima OS version); Asima Maintenance lists each extra Secure Boot key once, with how
   often it was approved, and keeps the start-up program's own certificates out of removal; its
   health page marks failed starts and crashes that are fixed since, and can clear the old ones;
-  Asima Manager sets the battery charge limit through KDE's power management, the same way as
-  System Settings; game mode starts from "Switch to game mode" in Asima Gaming, shown only when
+  Asima Manager leaves the battery charge limit to System Settings (Power Management) and opens it
+  there; game mode starts from "Switch to game mode" in Asima Gaming, shown only when
   Steam is installed, and is no longer on the login screen; Asima App Center shows real progress
   and keeps working after its window is closed, with its progress in the notification area.
 - Versions and failed starts: the versions in the start menu moved from Asima Updater to Asima
@@ -40,10 +40,8 @@ Builds before the first public release were internal test builds.
   Flatpak sources added and removed); a kind is set up before its first app; AppImages update from
   their own update information, can keep the previous file and can be terminal commands; files can
   be dropped on the window; "Free up space". Asima Dev: a Developer tools page (Python, Node.js,
-  Rust, Go, Conda) and "Free up space" for unused container images. Asima Maintenance: "Start it
-  once" for another system on the computer. Asima Manager: what's using the battery. Asima
-  Updater: power and running games or virtual machines are checked before an update. The terminal
-  says where a missing command can come from.
+  Rust, Go, Conda) and "Free up space" for unused container images. Asima Updater: power and running games or virtual machines are checked before an
+  update. The terminal says where a missing command can come from.
 - First start: after every installation and factory reset Asima OS starts with its set-up, which
   asks for the language, keyboard, time zone, computer name and account. The installer asks only
   for the disk and its encryption; the disk passphrase is made and typed with the keyboard chosen
@@ -58,26 +56,19 @@ Builds before the first public release were internal test builds.
 - Updates: every update file carries every part Asima OS installs from the USB stick (the system,
   the boot loader, the shim, Asima Rescue and the Secure Boot certificate); a part that hasn't
   changed is skipped.
-- More in every app. **Asima Manager:** the battery's charge over the last day and its health
-  over the months; "Charge to 100 % once" for a trip (battery care comes back when the charger is
-  unplugged); night light's state; what the lid and the power button do; Wi-Fi, Bluetooth and
-  airplane mode at a glance; Wake-on-LAN; gaming mice's sensitivity and report rate; printers' ink
-  and queue, and scanners; a Sensors page (every temperature, fan and voltage, warnings at their
-  limits; fan curves and water coolers with CoolerControl); a Camera & Microphone page (what
-  records now, the microphone switch, which apps asked for the camera). **Asima Maintenance:** each
-  disk's health over time with a warning before it fails; "Why is the fan loud?"; how long the
-  last start took and what slowed it; when maintenance runs (any time, at night or in the evening)
-  and backups only on the charger; files or a folder back from a snapshot; Asima Rescue on a USB
-  stick; the start menu hidden unless a key is held (or shown at every start). **Asima Gaming:** a
-  Games page (Steam and Heroic games by size, on which disk) with per-game profiles (power mode and
-  scheduler while the game runs, a frame limit to copy into Steam); your Steam Input layouts;
-  virtual surround for headphones; a benchmark against the previous run; in game mode, USB drives
-  and SD cards open by themselves and the power button opens Steam's power menu. **Asima Dev:**
-  ready-made containers (Python and data, web, C and C++, Rust, Go, Java); snapshots of virtual
-  machines; a Ports page. **Asima App Center:** an app's details page (description, screenshots,
-  licence, sizes, permissions, ratings) and a history of its changes. **Asima Updater** only chooses an update
-  file and installs it (what's new is in Asima Hub); Asima Maintenance shares an update with other
-  Asima OS computers on the same network, or gets one from them.
+- More in every app. **Asima Manager:** the battery's health over the months; fan curves and water
+  coolers with CoolerControl. **Asima Maintenance:** each disk's health over time with a warning
+  before it fails; how long the last start took and what slowed it; when maintenance runs (any
+  time, at night or in the evening) and backups only on the charger; files or a folder back from a
+  snapshot; Asima Rescue on a USB stick; the start menu hidden unless a key is held (or shown at
+  every start). **Asima Gaming:** a Games page (Steam and Heroic games by size, on which disk) with
+  per-game profiles (power mode and scheduler while the game runs); in game mode, USB drives and SD
+  cards open by themselves and the power button opens Steam's power menu. **Asima Dev:** ready-made
+  containers (Python and data, web, C and C++, Rust, Go, Java); snapshots of virtual machines; a
+  Ports page. **Asima App Center:** an app's details page (description, screenshots, licence,
+  sizes, permissions, ratings) and a history of its changes. **Asima Updater** only chooses an
+  update file and installs it (what's new is in Asima Hub); Asima Maintenance shares an update with
+  other Asima OS computers on the same network, or gets one from them.
 - Updates and keys: update files no longer expire; a change of Asima OS's release key never stops
   a computer from updating, however old it is; Asima Rescue installs a version someone else built
   and signed with their own key, once you confirm that key; keys known to be broken are refused.
@@ -86,9 +77,21 @@ Builds before the first public release were internal test builds.
   scheduler; TCP BBR for downloads.
 - Removed: "Start Asima OS first" in Asima Maintenance: the computer's own start order is the
   firmware's setting.
-- Fixed: "Set up Secure Boot" in Asima Maintenance answered "unknown method" since the rename;
-  Asima Manager's battery care switch could show the wrong state a few seconds after the page
-  opened.
+- After the owner's test of 1.12 (2 December): Asima App Center keeps the running change's progress
+  in view, shows the queue on Installed and Updates, waits for an app asked for once, says
+  "Installing…" or "Removing…" on its buttons, and can try a source of your own first; the start
+  menu's Current, Backup and Asima Rescue go in the order you choose in Asima Maintenance (the one
+  on top starts by itself; after an update the new version goes first until it has started once);
+  Asima Maintenance and Asima Manager get Asima Hub through App Center (no fixed web address in
+  them or on any About page); the set-up and game mode no longer show on the login screen; KDE's
+  Welcome Center isn't installed; Asima Gaming calls Feral GameMode "game boost" and leaves
+  MangoHud's overlay to GOverlay; the benchmark is gone; what KDE or another app already does is
+  opened there instead of shown again (the battery's charge over the day, night light, the lid and
+  the power button, the radios, sensors, printers and scanners, the camera and the microphone,
+  which program keeps the processor busy, Wake-on-LAN, gaming mice, virtual surround sound, a
+  game's frame limit and Steam Input layouts); the face set-up names each direction; Asima Dev
+  opens Virtual Machine Manager on the same machines; the Python tools and Conda set up again.
+- Fixed: "Set up Secure Boot" in Asima Maintenance answered "unknown method" since the rename.
 
 ## 2026.11.25.1 (Beta 12)
 

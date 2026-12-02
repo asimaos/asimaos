@@ -1,12 +1,13 @@
-# After a start that counts as good: after a fallback the start menu says which version didn't
-# finish starting (D58: nothing moves until you choose in Asima Maintenance), and an update's boot
-# loader and Asima Rescue are installed.
+# After a start that counts as good: the start menu is in the person's order again (a new version
+# goes first for its trial), after a fallback it says which version didn't finish starting (D58:
+# nothing moves until you choose in Asima Maintenance), and an update's boot loader and Asima
+# Rescue are installed.
 #
 # DefaultDependencies=no, like systemd-bless-boot.service: otherwise multi-user.target would wait
 # for this unit, which waits for boot-complete.target, which waits for the login-screen check
 # after graphical.target: an ordering loop that systemd breaks by dropping the blessing itself.
 [Unit]
-Description=Asima OS: after a good start (start menu roles, boot loader and Rescue from an update)
+Description=Asima OS: after a good start (the start menu, boot loader and Rescue from an update)
 Documentation=file:///usr/share/doc/asimaos/DESIGN.md
 DefaultDependencies=no
 Requires=boot-complete.target

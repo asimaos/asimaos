@@ -2,7 +2,7 @@
 //! backups, the staged reset, the /etc files waiting to be restored, and the versions in the
 //! start menu.
 
-use crate::{backup, crashes, etc, othersystems, schedule, security};
+use crate::{backup, crashes, etc, schedule, security};
 use asimaos_svc::{cmd, snapshots, system, Root};
 use asimaos_update::boot;
 use serde_json::{json, Value};
@@ -44,16 +44,16 @@ pub async fn status(root: &Root, pool: &str) -> Value {
         "rescueStick": crate::rescuestick::status(),
         "crashes": crashes::list(root),
         "rescue": system::esp(root).join(boot::UKI_DIR).join(boot::RESCUE_UKI).is_file(),
-        // The start menu at every start, or only while a key is held (the default, Stable 1.12).
+        // The start menu at every start, or only while a key is held (the default, Stable 1.12),
+        // and the person's order of its entries (2026-12-02).
         "menuShown": boot::menu_shown(&system::esp(root)),
+        "startOrder": boot::order(&system::esp(root)).map(boot::Place::name),
         "reset": {
             "prepared": reset.is_file(),
             "scheduled": reset.is_file() && fs::read_to_string(&reset).is_ok_and(|t| t.contains("\"scheduled\": true")),
         },
         "restoreScheduled": etc::scheduled(root),
         "settingsReset": root.path(etc::RESET_PEOPLE).is_file(),
-        // Other systems the start menu can start once (Windows…).
-        "otherSystems": othersystems::list(root),
         // Every version with its place in the start menu; the one that didn't finish starting
         // (D58: { version, tries }) while the backup runs; a settings rollback planned for the
         // next start.

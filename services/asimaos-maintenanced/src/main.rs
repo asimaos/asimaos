@@ -15,7 +15,6 @@ mod backup;
 mod crashes;
 mod etc;
 mod health;
-mod othersystems;
 mod ownkeys;
 mod report;
 mod rescuestick;
@@ -215,7 +214,21 @@ impl Maintenance {
         shown: bool,
     ) -> fdo::Result<()> {
         self.auth(conn, &header, "io.github.asimaos.maintenance.versions").await?;
-        asimaos_update::boot::write_loader_conf(&asimaos_svc::system::esp(&self.root), shown).map_err(failed)
+        let esp = asimaos_svc::system::esp(&self.root);
+        asimaos_update::boot::write_loader_conf(&esp, shown, &asimaos_update::boot::order(&esp)).map_err(failed)
+    }
+
+    /// The order of Asima OS's own start menu entries (2026-12-02): "current", "backup" and
+    /// "rescue", each once; the one on top starts by itself. A new version still goes first for
+    /// its trial.
+    async fn set_start_order(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &Connection,
+        order: Vec<String>,
+    ) -> fdo::Result<()> {
+        self.auth(conn, &header, "io.github.asimaos.maintenance.versions").await?;
+        asimaos_svc::versions::set_order(&self.root, &order.join(" ")).map_err(failed)
     }
 
     /// The backups that can be restored, as a JSON array (newest first).
@@ -433,18 +446,6 @@ impl Maintenance {
     ) -> fdo::Result<()> {
         self.auth(conn, &header, "io.github.asimaos.maintenance.versions").await?;
         asimaos_svc::versions::set_default(&self.root, version, once).await.map_err(failed)
-    }
-
-    /// Starts another system in the start menu (Windows…) at the next start only; returns its
-    /// name. The identifiers come from `Status().otherSystems`.
-    async fn start_other_once(
-        &self,
-        #[zbus(header)] header: Header<'_>,
-        #[zbus(connection)] conn: &Connection,
-        id: &str,
-    ) -> fdo::Result<String> {
-        self.auth(conn, &header, "io.github.asimaos.maintenance.versions").await?;
-        othersystems::start_once(&self.root, id).await.map_err(failed)
     }
 
     /// "Reset settings": the system's settings and the caller's desktop and app settings go back

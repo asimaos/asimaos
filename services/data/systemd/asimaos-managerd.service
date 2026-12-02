@@ -1,5 +1,5 @@
 [Unit]
-Description=Asima Manager service (firewall, battery charge limit, sign-in settings)
+Description=Asima Manager service (firewall, sign-in settings, battery history)
 Documentation=file:///usr/share/doc/asimaos/DESIGN.md
 
 [Service]

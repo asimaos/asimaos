@@ -1,8 +1,0 @@
-[Unit]
-Description=Asima Manager: charging to 100 % once ends when the charger is unplugged
-Documentation=file:///usr/share/doc/asimaos/DESIGN.md
-ConditionPathExists=/etc/asimaos/battery.conf
-
-[Service]
-Type=oneshot
-ExecStart=/usr/lib/asimaos/asimaos-managerd --charger-unplugged

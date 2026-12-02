@@ -349,14 +349,29 @@ impl EnrollGuide {
         self.step as f64 / STEPS.len() as f64
     }
 
-    /// What the person is asked to do now.
-    pub fn hint(&self) -> &'static str {
+    fn current(&self) -> &'static str {
         STEPS.get(self.step).copied().unwrap_or("hold")
+    }
+
+    /// What the person is asked to do now, with the direction named (the owner: "now the other way"
+    /// said nothing). Left first, then right; up first, then down. Either direction counts first, in
+    /// case a camera mirrors the picture: the second step then names the one still to do. The yaw
+    /// is positive with the head turned to the person's left; the pitch lower with the head up.
+    pub fn hint(&self) -> &'static str {
+        match self.current() {
+            "turn" => "turn-left",
+            "turn-other" if self.side > 0.0 => "turn-right",
+            "turn-other" => "turn-left",
+            "nod" => "nod-up",
+            "nod-other" if self.nod < 0.0 => "nod-down",
+            "nod-other" => "nod-up",
+            step => step,
+        }
     }
 
     /// One frame with a face; true when its faceprint should be kept.
     pub fn see(&mut self, yaw: f32, pitch: f32, openness: f32) -> bool {
-        let keep = match self.hint() {
+        let keep = match self.current() {
             "straight" if yaw.abs() < STRAIGHT => {
                 self.usual_pitch = (self.usual_pitch * self.held as f32 + pitch) / (self.held + 1) as f32;
                 self.held += 1;
@@ -385,7 +400,7 @@ impl EnrollGuide {
             self.held = 0;
         }
         // Keep looks that show the face well: straight ones and the turned and nodded ones.
-        keep || (self.hint() == "straight" && yaw.abs() < STRAIGHT)
+        keep || (self.current() == "straight" && yaw.abs() < STRAIGHT)
     }
 }
 
@@ -428,15 +443,15 @@ mod tests {
         for _ in 0..4 {
             g.see(0.0, 0.55, 1.0);
         }
-        assert_eq!(g.hint(), "turn");
+        assert_eq!(g.hint(), "turn-left");
         assert!(!g.see(0.1, 0.55, 1.0));
-        g.see(-0.3, 0.55, 1.0);
-        assert_eq!(g.hint(), "turn-other");
+        g.see(-0.3, 0.55, 1.0); // to the right first: then the left is asked for
+        assert_eq!(g.hint(), "turn-left");
         assert!(!g.see(-0.3, 0.55, 1.0)); // the same side again isn't the other one
         g.see(0.3, 0.55, 1.0);
-        assert_eq!(g.hint(), "nod");
-        g.see(0.0, 0.70, 1.0); // down
-        assert_eq!(g.hint(), "nod-other");
+        assert_eq!(g.hint(), "nod-up");
+        g.see(0.0, 0.70, 1.0); // down first: then up is asked for
+        assert_eq!(g.hint(), "nod-up");
         g.see(0.0, 0.40, 1.0); // up
         assert_eq!(g.hint(), "blink");
         for o in [1.0, 1.0, 1.0, 1.0, 0.3, 1.0, 0.3, 1.0, 0.3, 1.0] {

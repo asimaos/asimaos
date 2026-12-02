@@ -17,6 +17,7 @@
 #include <QProcess>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QSet>
 #include <QStorageInfo>
 #include <QSysInfo>
 #include <QTimeZone>
@@ -99,13 +100,13 @@ void MaintenanceEngine::applyServiceStatus(const QJsonObject &s)
     m_system.insert("version", s.value("version").toString());
     // The settings came from a version older than the last update's migration steps reach (D52).
     m_system.insert("settingsBehind", s.value("settingsBehind").toString().section(QLatin1Char(' '), 0, 0));
-    m_otherSystems = s.value("otherSystems").toArray().toVariantList();
-    emit otherSystemsChanged();
     applyVersions(s);
     // When the self-maintenance runs, and Asima Rescue on a USB stick (Stable 1.12).
     m_window = s.value("window").toObject().toVariantMap();
     m_rescueStick.insert("available", s.value("rescue").toBool());
     m_startMenu.insert("shown", s.value("menuShown").toBool());
+    if (s.value("startOrder").isArray())
+        m_startMenu.insert("order", s.value("startOrder").toVariant());
     m_rescueStick.insert("last", s.value("rescueStick").toVariant());
     emit healthExtrasChanged();
     emit rescueStickChanged();
@@ -362,7 +363,6 @@ void MaintenanceEngine::loadDemo()
     };
 
     m_flatpak = item({{"apps", 27}, {"size", 9.1e9}});
-    m_otherSystems = {item({{"id", "auto-windows"}, {"name", "Windows"}})};
 
     // The start menu, as the service reports it: this version runs, the one before is the backup.
     applyVersions(QJsonDocument::fromJson(R"({"version": "2026.11.15.1", "versions": [
@@ -793,18 +793,17 @@ void MaintenanceEngine::copyText(const QString &text)
 
 void MaintenanceEngine::openHub()
 {
-    // Installed: open it. Otherwise its always-latest download on GitHub Releases, as Asima
-    // Manager offers it (D54); opening the downloaded file installs it with Asima App Center.
+    // Installed: open it. Otherwise Asima App Center gets it (its addresses can change, so none of
+    // ours is fixed here).
     if (m_flatpak.value("hub").toBool()) {
         if (m_demo || !QProcess::startDetached(QStringLiteral("flatpak"), {QStringLiteral("run"), QStringLiteral("io.github.asimaos.Hub")}))
             emit toast(tr("Opens Asima Hub."), QStringLiteral("info"));
         return;
     }
-    static const QUrl latest(QStringLiteral("https://github.com/asimaos/asimaos-hub/releases/latest/download/AsimaHub-x86_64.flatpak"));
-    if (m_demo || !QDesktopServices::openUrl(latest))
-        emit toast(tr("Opens the download of Asima Hub in the browser."), QStringLiteral("info"));
+    if (m_demo || !QProcess::startDetached(QStringLiteral("asimaos-appcenter"), {QStringLiteral("--set-up"), QStringLiteral("asimahub")}))
+        emit toast(tr("Asima App Center installs Asima Hub."), QStringLiteral("info"));
     else
-        emit toast(tr("The browser downloads Asima Hub. Open the file: Asima App Center installs it."), QStringLiteral("info"));
+        emit toast(tr("Asima App Center is installing Asima Hub: its progress is in the notification area."), QStringLiteral("info"));
 }
 
 void MaintenanceEngine::runHealthCheck()
@@ -1136,9 +1135,10 @@ void MaintenanceEngine::revertChange(const QString &path)
     emit toast(tr("%1 is back to its factory version.").arg(path), QStringLiteral("ok"));
 }
 
-// The start menu (docs/architecture.md §8): "current" starts by itself, "backup" is the one to go
-// back to; a current version without tries left didn't finish starting, and the backup runs until
-// the person chooses (D58); "failed" is an update that didn't start, kept until the next one.
+// The start menu (docs/architecture.md §8): the entry on top starts by itself, in the person's
+// order (2026-12-02; a current version on trial goes first); "backup" is the one to go back to; a
+// current version without tries left didn't finish starting, and the next entry runs until the
+// person chooses (D58); "failed" is an update that didn't start, kept until the next one.
 void MaintenanceEngine::applyVersions(const QJsonObject &s)
 {
     const QString running = s.value("version").toString();
@@ -1146,15 +1146,38 @@ void MaintenanceEngine::applyVersions(const QJsonObject &s)
     const QJsonObject unfinished = s.value("unfinished").toObject();
     QString runningRole, backup;
     bool currentGood = false;   // the current entry started fine before (not a fresh update)
+    bool currentOnTrial = false;
+    bool currentSkipped = false;   // no tries left: systemd-boot passes it over (D58)
+    QSet<QString> present;      // the start menu's entries that can start by themselves
     for (const QJsonValue &v : list) {
         const QJsonObject o = v.toObject();
+        const QString menu = o.value("role").toString();
         if (o.value("running").toBool())
-            runningRole = o.value("role").toString();
-        if (o.value("role").toString() == QLatin1String("current"))
+            runningRole = menu;
+        if (menu == QLatin1String("current")) {
             currentGood = o.value("blessed").toBool();
+            currentOnTrial = !currentGood && o.value("triesLeft").toInt(-1) > 0;
+            currentSkipped = !currentGood && o.value("triesLeft").toInt(-1) == 0;
+            if (currentGood || currentOnTrial)
+                present.insert(menu);
+        }
+        if (menu == QLatin1String("backup"))
+            present.insert(menu);
     }
-    // Running the backup while the current version is good: it was chosen for one start.
-    const bool startedOnce = runningRole == QLatin1String("backup") && currentGood;
+    if (s.value("rescue").toBool())
+        present.insert(QStringLiteral("rescue"));
+    // The entry that starts next by itself.
+    QString top;
+    if (currentOnTrial)
+        top = QStringLiteral("current");
+    else
+        for (const QJsonValue &p : s.value("startOrder").toArray(QJsonArray{"current", "backup", "rescue"}))
+            if (present.contains(p.toString())) {
+                top = p.toString();
+                break;
+            }
+    // Running the backup while the current version is good and on top: it was chosen for one start.
+    const bool startedOnce = runningRole == QLatin1String("backup") && currentGood && top == QLatin1String("current");
     m_versions.clear();
     for (const QJsonValue &v : list) {
         const QJsonObject o = v.toObject();
@@ -1165,7 +1188,7 @@ void MaintenanceEngine::applyVersions(const QJsonObject &s)
         const int triesLeft = o.value("triesLeft").toInt(-1);
         const bool didntFinish = menu == QLatin1String("current") && !blessed && triesLeft == 0 && !isRunning;
         const bool failed = menu == QLatin1String("failed");
-        const bool next = !isRunning && menu == QLatin1String("current") && !didntFinish;   // starts next time
+        const bool next = !isRunning && menu == top && !didntFinish;   // starts next time
         const bool image = o.value("image").toBool();
         if (!isRunning && !failed && !didntFinish && (menu == QLatin1String("backup") || menu == QLatin1String("current")))
             backup = ver;
@@ -1196,7 +1219,7 @@ void MaintenanceEngine::applyVersions(const QJsonObject &s)
                                     : menu == QLatin1String("backup") ? tr("The version you are using now. It stays as the backup after the restart.")
                                     : tr("The version you are using now."))
                        : didntFinish ? tr("It keeps its place in the start menu. Try it again, or keep the version you are using.")
-                       : next && blessed ? tr("The current version: it starts again at the next start.")
+                       : next && blessed ? tr("It is on top of the start menu: it starts at the next start.")
                        : next ? tr("Installed: it starts at the next restart.")
                        : failed ? tr("This update didn't start. It is removed with the next update.")
                        : tr("Kept unchanged so you can go back to it.")},
@@ -1205,6 +1228,7 @@ void MaintenanceEngine::applyVersions(const QJsonObject &s)
     m_startMenu = QVariantMap{
         {"running", running}, {"backup", backup}, {"settingsRollback", s.value("settingsRollback").toString()},
         {"unfinished", unfinished.isEmpty() ? QVariant() : QVariant(unfinished.toVariantMap())},
+        {"currentOnTrial", currentOnTrial}, {"currentSkipped", currentSkipped},
     };
     emit versionsChanged();
 }
@@ -1219,17 +1243,6 @@ void MaintenanceEngine::startVersionOnce(const QString &version)
     m_service->call(QStringLiteral("SetDefaultVersion"), {version, true}, [this, version](const QDBusMessage &) {
         emit toast(tr("The next start uses %1 once.").arg(version), QStringLiteral("ok"));
         refreshFromService();
-    });
-}
-
-void MaintenanceEngine::startOtherOnce(const QString &id, const QString &name)
-{
-    if (m_demo)
-        return emit toast(tr("%1 starts at the next start, once. Restart to use it.").arg(name), QStringLiteral("ok"));
-    if (!m_service)
-        return needsService(tr("Starting another system"));
-    m_service->call(QStringLiteral("StartOtherOnce"), {id}, [this](const QDBusMessage &r) {
-        emit toast(tr("%1 starts at the next start, once. Restart to use it.").arg(r.arguments().value(0).toString()), QStringLiteral("ok"));
     });
 }
 

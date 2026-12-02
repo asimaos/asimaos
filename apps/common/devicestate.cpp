@@ -51,11 +51,9 @@ QVariantMap battery()
         timeText = QObject::tr("%1 left").arg(duration(now / power));
     else if (power > 0.5 && status == QLatin1String("Charging"))
         timeText = QObject::tr("Full in %1").arg(duration((full - now) / power));
-    const double limit = b.value("chargeLimit").toDouble();
     return item({{"present", true}, {"name", b.value("name")}, {"percent", qRound(b.value("capacity").toDouble())}, {"status", status},
                  {"timeText", timeText}, {"powerW", power}, {"health", qRound(b.value("health").toDouble())},
-                 {"cycles", b.value("cycles")}, {"designWh", b.value("designWh")}, {"fullWh", full},
-                 {"limitSupported", limit > 0}, {"limitEnabled", limit > 0 && limit < 100}, {"chargeLimit", limit > 0 ? int(limit) : 100}});
+                 {"cycles", b.value("cycles")}, {"designWh", b.value("designWh")}, {"fullWh", full}});
 }
 
 QVariantMap thermals()
@@ -106,8 +104,7 @@ Demo demo(const QString &kind)
                   {"storage", QObject::tr("1 TB NVMe SSD")}, {"screen", QObject::tr("14″ · 2880 × 1800 · 120 Hz")}, {"bios", "N4AET52W"},
                   {"wireless", QObject::tr("Wi-Fi 7 · Bluetooth 5.4")}, {"os", "Asima OS 2026.11.15.1"}, {"kernel", "Linux 7.3.4-arch1-1"}}),
             item({{"present", true}, {"percent", 64}, {"status", "Discharging"}, {"timeText", QObject::tr("9 h 40 min left")},
-                  {"powerW", 5.1}, {"health", 98}, {"cycles", 61}, {"designWh", 57.0}, {"fullWh", 55.9},
-                  {"limitSupported", true}, {"limitEnabled", true}, {"chargeLimit", 80}}),
+                  {"powerW", 5.1}, {"health", 98}, {"cycles", 61}, {"designWh", 57.0}, {"fullWh", 55.9}}),
             item({{"cpu", 47}, {"ssd", 38}, {"battery", 31}, {"fans", QVariantList{item({{"label", QObject::tr("Fan")}, {"rpm", 2400}})}}}),
             item({{"available", true}, {"profile", "balanced"},
                   {"wake", QVariantList{item({{"title", QObject::tr("Lid opened")}, {"detail", QObject::tr("23 times this week")}}),
@@ -122,8 +119,7 @@ Demo demo(const QString &kind)
               {"storage", QObject::tr("1 TB NVMe SSD")}, {"screen", QObject::tr("7″ · 1920 × 1080 · 120 Hz")}, {"bios", "RC72LA.309"},
               {"wireless", QObject::tr("Wi-Fi 6E · Bluetooth 5.3")}, {"os", "Asima OS 2026.11.15.1"}, {"kernel", "Linux 7.3.4-arch1-1"}}),
         item({{"present", true}, {"percent", 78}, {"status", "Discharging"}, {"timeText", QObject::tr("3 h 10 min left")},
-              {"powerW", 14.2}, {"health", 96}, {"cycles", 142}, {"designWh", 80.0}, {"fullWh", 76.8},
-              {"limitSupported", true}, {"limitEnabled", true}, {"chargeLimit", 80}}),
+              {"powerW", 14.2}, {"health", 96}, {"cycles", 142}, {"designWh", 80.0}, {"fullWh", 76.8}}),
         item({{"cpu", 61}, {"gpu", 58}, {"ssd", 44}, {"battery", 33},
               {"fans", QVariantList{item({{"label", QObject::tr("Left fan")}, {"rpm", 3150}}), item({{"label", QObject::tr("Right fan")}, {"rpm", 3020}})}}}),
         item({{"available", true}, {"profile", "balanced"},

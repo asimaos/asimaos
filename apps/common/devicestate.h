@@ -10,7 +10,7 @@ namespace DeviceState {
 
 // Model, type (desktop | laptop | handheld | tablet), processor, memory, graphics, firmware, OS.
 QVariantMap device();
-// The device's own battery: percent, status, time left, power draw, health, charge limit.
+// The device's own battery: percent, status, time left, power draw, health.
 // { present: false } without one.
 QVariantMap battery();
 // The most meaningful temperature per kind (cpu, gpu, ssd, battery) and the fans.

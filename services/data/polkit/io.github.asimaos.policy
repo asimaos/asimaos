@@ -16,8 +16,8 @@
 
   <!-- Asima Maintenance (asimaos-maintenanced) -->
   <action id="io.github.asimaos.maintenance.versions">
-    <description>Choose which Asima OS version or other system starts</description>
-    <message>Choosing what starts needs your password</message>
+    <description>Choose which Asima OS version starts</description>
+    <message>Choosing the version that starts needs your password</message>
     <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
   </action>
   <action id="io.github.asimaos.maintenance.secureboot">

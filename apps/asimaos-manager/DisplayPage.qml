@@ -10,9 +10,7 @@ DPage {
     title: qsTr("Display")
     readonly property var dsp: Backend.display
     readonly property var monitors: page.dsp.monitors || []
-    readonly property var night: Backend.extras.nightLight || {}
 
-    Component.onCompleted: Backend.readExtras(["nightLight"])
     subtitle: page.dsp.kbdAvailable ? qsTr("Every screen's brightness, the screen settings one click away, and the keyboard light.")
                                     : qsTr("Every screen's brightness, and the screen settings one click away.")
 
@@ -36,14 +34,10 @@ DPage {
                 title: qsTr("Resolution, scaling and monitors")
                 DButton { text: qsTr("Open"); variant: "ghost"; onClicked: Backend.openSettings("kcm_kscreen") }
             }
-            // KDE's night light, with today's state (KWin keeps the schedule).
             ListRow {
                 Layout.fillWidth: true
-                iconName: page.night.active ? "redshift-status-on" : "redshift-status-off"
                 title: qsTr("Night light")
-                subtitle: page.night.available === false ? qsTr("Not available with this screen.") : (page.night.state || "")
                 separator: false
-                StatusPill { visible: !!page.night.active; text: qsTr("On now"); tone: "accent" }
                 DButton { text: qsTr("Open"); variant: "ghost"; onClicked: Backend.openSettings("kcm_nightlight") }
             }
         }

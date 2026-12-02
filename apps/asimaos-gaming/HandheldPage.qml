@@ -72,7 +72,8 @@ DPage {
         rowSpacing: 20
 
         // ── Screen & frames ──────────────────────────────────────────────────
-        // Refresh rate through KScreen; frame limit (MangoHud) and FSR (Proton) for Flatpak Steam.
+        // Refresh rate through KScreen; FSR (Proton) for Flatpak Steam. A frame limit is Steam's own
+        // (its quick-access menu in game mode) or GOverlay's (MangoHud, from Flathub).
         Card {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -87,20 +88,6 @@ DPage {
                 options: (page.h.refreshOptions || []).map(r => ({ id: r, title: r + " Hz" }))
                 current: page.h.refresh
                 onPicked: id => Backend.set("handheld", "refresh", id)
-            }
-            UiText { text: qsTr("Frame limit in Steam games"); font.weight: Font.Medium; Layout.topMargin: 6 }
-            ChoiceChips {
-                Layout.fillWidth: true
-                options: [{ id: 30, title: "30" }, { id: 40, title: "40" }, { id: 60, title: "60" }, { id: 0, title: qsTr("Off") }]
-                current: page.h.frameLimit
-                onPicked: id => Backend.set("handheld", "frameLimit", id)
-            }
-            UiText {
-                text: qsTr("A 40 fps limit at 120 Hz often feels smooth and almost doubles battery life.")
-                variant: "small"
-                tone: "muted"
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
             }
             ListRow {
                 Layout.fillWidth: true

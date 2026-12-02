@@ -509,22 +509,23 @@ fn stage_esp(src: &Path, esp: &Path, version: &str) -> Result<()> {
     }
     fs::copy(src.join("systemd-bootx64.efi"), esp.join("EFI/systemd/systemd-bootx64.efi"))?;
     fs::copy(src.join(format!("uki/asimaos_{version}.efi")), esp.join(format!("EFI/Asima/asimaos_{version}.efi")))?;
-    // On trial with five tries, like every new version (asimaos-update's boot::TRIES, D58).
+    // On trial with five tries, like every new version (asimaos-update's boot::TRIES, D58), and so
+    // first in the menu (boot.rs sort_key).
     fs::write(
         esp.join("loader/entries/asimaos-current+5-0.conf"),
-        format!("# Asima OS start menu entry, kept up to date by Asima Updater.\ntitle    Asima OS {version} (current)\nversion  {version}\nsort-key asimaos-1\nuki      /EFI/Asima/asimaos_{version}.efi\n"),
+        format!("# Asima OS start menu entry, kept up to date by Asima OS.\ntitle    Asima OS {version} (current)\nversion  {version}\nsort-key asimaos-0\nuki      /EFI/Asima/asimaos_{version}.efi\n"),
     )?;
     if src.join("uki/asimaos-rescue.efi").is_file() {
         fs::copy(src.join("uki/asimaos-rescue.efi"), esp.join("EFI/Asima/asimaos-rescue.efi"))?;
         fs::write(
             esp.join("loader/entries/asimaos-rescue.conf"),
-            "# Asima OS start menu entry.\ntitle    Asima Rescue\nsort-key asimaos-8\nuki      /EFI/Asima/asimaos-rescue.efi\n",
+            "# Asima OS start menu entry.\ntitle    Asima Rescue\nsort-key asimaos-3\nuki      /EFI/Asima/asimaos-rescue.efi\n",
         )?;
     }
     fs::write(
         esp.join("loader/loader.conf"),
-        // As asimaos_update::boot::loader_conf(false): the menu shows while a key is held.
-        "# Asima OS: the current version on top starts by itself; a version that keeps failing\n# falls back to the backup (entries without tries left sort last).\n# Hold a key (Space) while the computer starts to see the start menu.\ndefault asimaos-*\ntimeout menu-hidden\neditor no\nconsole-mode keep\n",
+        // As asimaos_update::boot::loader_conf(false, DEFAULT_ORDER): the menu shows while a key is held.
+        "# Asima OS: the entry on top starts by itself; a version that keeps failing falls back to\n# the next one (entries without tries left sort last).\n# Hold a key (Space) while the computer starts to see the start menu.\ndefault asimaos-*\ntimeout menu-hidden\neditor no\nconsole-mode keep\n",
     )?;
     Ok(())
 }

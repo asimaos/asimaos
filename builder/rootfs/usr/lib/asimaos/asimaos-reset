@@ -82,7 +82,7 @@ for d in "${TOP}"/@slots/staged/*; do
 done
 
 # The start menu (services/asimaos-update/src/boot.rs) keeps only this version, as
-# "Asima OS (current)", already marked good; the other versions' boot images and entries go.
+# "Asima OS VERSION (current)", already marked good; the other versions' boot images and entries go.
 # Asima Rescue stays. ESP_DIR VERSION
 reset_start_menu() {
     local esp=$1 version=$2 f
@@ -94,11 +94,17 @@ reset_start_menu() {
              "${esp}"/loader/entries/asimaos-failed*.conf; do
         if [[ -e ${f} ]]; then rm -f "${f}"; fi
     done
-    printf '# Asima OS start menu entry, kept up to date by Asima Updater.\ntitle    Asima OS (current)\nversion  %s\nsort-key asimaos-1\nuki      /EFI/Asima/asimaos_%s.efi\n' \
-        "${version}" "${version}" > "${esp}/loader/entries/asimaos-current.conf"
-    # The start menu as a fresh installation has it (boot.rs loader_conf(false), as the installer
-    # writes it): a choice made in Asima Maintenance doesn't survive a factory reset.
-    printf '# Asima OS: the current version on top starts by itself; a version that keeps failing\n# falls back to the backup (entries without tries left sort last).\n# Hold a key (Space) while the computer starts to see the start menu.\ndefault asimaos-*\ntimeout menu-hidden\neditor no\nconsole-mode keep\n' \
+    printf '# Asima OS start menu entry, kept up to date by Asima OS.\ntitle    Asima OS %s (current)\nversion  %s\nsort-key asimaos-1\nuki      /EFI/Asima/asimaos_%s.efi\n' \
+        "${version}" "${version}" "${version}" > "${esp}/loader/entries/asimaos-current.conf"
+    # Asima Rescue back in its place below the current version (boot.rs: the default order).
+    if [[ -e ${esp}/loader/entries/asimaos-rescue.conf ]]; then
+        printf '# Asima OS start menu entry.\ntitle    Asima Rescue\nsort-key asimaos-3\nuki      /EFI/Asima/asimaos-rescue.efi\n' \
+            > "${esp}/loader/entries/asimaos-rescue.conf"
+    fi
+    # The start menu as a fresh installation has it (boot.rs loader_conf(false, DEFAULT_ORDER), as
+    # the installer writes it): the choices made in Asima Maintenance (the menu at every start, the
+    # order) don't survive a factory reset.
+    printf '# Asima OS: the entry on top starts by itself; a version that keeps failing falls back to\n# the next one (entries without tries left sort last).\n# Hold a key (Space) while the computer starts to see the start menu.\ndefault asimaos-*\ntimeout menu-hidden\neditor no\nconsole-mode keep\n' \
         > "${esp}/loader/loader.conf"
     return 0
 }

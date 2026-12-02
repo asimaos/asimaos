@@ -12,7 +12,7 @@
 class ServiceClient;
 
 // Data and actions behind Asima Gaming: power mode and CPU scheduler for games, the in-game
-// helpers (overlay, GameMode, ntsync), controllers, a handheld's own controls, and RGB lighting
+// helpers (GameMode, ntsync), controllers, a handheld's own controls, and RGB lighting
 // on devices that have lights the kernel drives (D34).
 //
 // System mode: reads what the hardware and session expose without root (sysfs, sched-ext,
@@ -41,12 +41,6 @@ class GamingEngine : public QObject
     // The games on this computer and the disks they are on (Stable 1.12, GameLibrary):
     // { games: [...], libraries: [...] }; read when the Games page opens.
     Q_PROPERTY(QVariantMap library READ library NOTIFY libraryChanged)
-    // The benchmark (Stable 1.12): { running ("", cpu, disk, gpu), now: { cpu (MB/s compressed,
-    // all cores), write, read (MB/s), gpu (vkmark's score), when }, before: the same from the
-    // previous run }.
-    Q_PROPERTY(QVariantMap benchmark READ benchmark NOTIFY benchmarkChanged)
-    // Virtual surround for headphones is on (a PipeWire output of our own, Stable 1.12).
-    Q_PROPERTY(bool virtualSurround READ virtualSurround NOTIFY changed)
 
 public:
     // The one instance main() makes; QML gets it as the Backend singleton (known at build time,
@@ -86,30 +80,20 @@ public:
     Q_INVOKABLE void openApp(const QString &command);
     QVariantMap library() const { return m_library; }
     Q_INVOKABLE void readLibrary();
-    // A Steam game's profile (per-game profiles): power mode, scheduler ("" keeps them) and a
-    // frame limit for its launch options (0: none).
-    Q_INVOKABLE void setGameProfile(const QString &id, const QString &name, const QString &power, const QString &scheduler, int fps);
-    Q_INVOKABLE QString launchOptions(int fps) const;
-    Q_INVOKABLE void copyText(const QString &text);
+    // A Steam game's profile (per-game profiles): power mode and scheduler ("" keeps them).
+    Q_INVOKABLE void setGameProfile(const QString &id, const QString &name, const QString &power, const QString &scheduler);
     // Steam itself, at a steam:// address (steam://open/games …).
     Q_INVOKABLE void openSteam(const QString &url);
-    QVariantMap benchmark() const { return m_benchmark; }
-    // what: "quick" (processor and disk, a few seconds) or "gpu" (vkmark, about two minutes).
-    Q_INVOKABLE void runBenchmark(const QString &what);
-    bool virtualSurround() const;
-    Q_INVOKABLE void setVirtualSurround(bool on);
 
 signals:
     void changed();
     void toast(const QString &message, const QString &tone);
     void libraryChanged();
-    void benchmarkChanged();
 
 private slots:
     void onServiceChanged(const QString &area);
 
 private:
-    bool applyMangoHud(bool overlay, int frameLimit);   // Flatpak Steam's MangoHud config and override
     void applyServiceStatus(const QJsonObject &s);
     void loadDemo();
     void loadSystem();
@@ -123,9 +107,5 @@ private:
     QVariantList m_controllers, m_unclaimed;
     QVariantList m_dongles;
     QVariantMap m_library;
-    QVariantMap m_benchmark;
-    bool m_demoSurround = false;
-    void benchmarkStep(const QStringList &steps);
-    void saveBenchmark();
     QTimer m_liveTimer;
 };

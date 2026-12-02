@@ -288,8 +288,8 @@ fn run(cmd: &str, mut a: Args) -> Result<()> {
                         "triesLeft": e.tries.map(|t| t.0), "triesDone": e.tries.map(|t| t.1) })).collect();
                     println!("{}", serde_json::to_string_pretty(&list)?);
                 }
-                // The person's choice (shown at every start, or hidden) is kept.
-                "loader-conf" => print!("{}", boot::loader_conf(boot::menu_shown(&esp))),
+                // The person's choices (shown at every start or hidden, the order) are kept.
+                "loader-conf" => print!("{}", boot::loader_conf(boot::menu_shown(&esp), &boot::order(&esp))),
                 "promote" => println!(
                     "{}",
                     json!({ "dropped": boot::promote(&esp, &a.take("--version").context("--version V is required")?)? })

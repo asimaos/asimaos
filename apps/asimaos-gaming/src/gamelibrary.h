@@ -10,15 +10,12 @@
 namespace GameLibrary {
 
 // { games: [{ id, name, store (steam, epic, gog), kind (game, tool), size, library, profile:
-//    { power, scheduler, fps }, layouts: ["DualSense", …] (Steam Input layouts of your own) }],
+//    { power, scheduler } }],
 //   libraries: [{ path, store, size, games, free, total }] }
 QVariantMap read();
 
 // Saves (or, with nothing chosen, removes) a Steam game's profile; true when written.
-bool saveProfile(const QString &id, const QString &name, const QString &power, const QString &scheduler, int fps);
-
-// Steam's launch options for a frame limit (games through Proton: DXVK and VKD3D-Proton).
-QString launchOptions(int fps);
+bool saveProfile(const QString &id, const QString &name, const QString &power, const QString &scheduler);
 
 QVariantMap demo();
 

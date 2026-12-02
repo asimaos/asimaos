@@ -38,7 +38,7 @@ FaceUnlock::FaceUnlock(bool demo, QObject *parent)
             onDone(true, QString());
             return;
         }
-        static const char *steps[] = {"straight", "turn", "turn-other", "nod", "nod-other", "blink"};
+        static const char *steps[] = {"straight", "turn-left", "turn-right", "nod-up", "nod-down", "blink"};
         onProgress(next, QString::fromLatin1(steps[qMin(5, int(next * 6))]));
     });
 
@@ -66,14 +66,14 @@ QString FaceUnlock::message() const
 {
     if (m_hint == QLatin1String("look") || m_hint == QLatin1String("straight"))
         return tr("Look straight at the screen");
-    if (m_hint == QLatin1String("turn"))
-        return tr("Slowly turn your head to one side");
-    if (m_hint == QLatin1String("turn-other"))
-        return tr("Now slowly turn it to the other side");
-    if (m_hint == QLatin1String("nod"))
-        return tr("Tilt your head up or down a little");
-    if (m_hint == QLatin1String("nod-other"))
-        return tr("Now the other way");
+    if (m_hint == QLatin1String("turn-left"))
+        return tr("Slowly turn your head to the left");
+    if (m_hint == QLatin1String("turn-right"))
+        return tr("Slowly turn your head to the right");
+    if (m_hint == QLatin1String("nod-up"))
+        return tr("Tilt your head up a little");
+    if (m_hint == QLatin1String("nod-down"))
+        return tr("Tilt your head down a little");
     if (m_hint == QLatin1String("blink"))
         return tr("Look at the screen and blink three times");
     if (m_hint == QLatin1String("closer"))
@@ -122,7 +122,7 @@ void FaceUnlock::setDemo(const QString &camera, const QString &state)
     if (!m_camera.isEmpty() && state == QLatin1String("enrolling")) {
         m_enrolling = true;
         m_progress = 0.58;
-        m_hint = QStringLiteral("nod");
+        m_hint = QStringLiteral("nod-up");
     }
     emit changed();
 }

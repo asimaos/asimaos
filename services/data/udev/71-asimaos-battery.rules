@@ -1,4 +1,0 @@
-# Asima Manager's "Charge to 100 % once" ends when the charger is unplugged: the battery's limit
-# goes back (asimaos-managerd --charger-unplugged checks that no other charger is in).
-SUBSYSTEM=="power_supply", ACTION=="change", ATTR{type}=="Mains|USB", ATTR{online}=="0", \
-    RUN+="/usr/bin/systemctl --no-block start asimaos-battery-unplugged.service"

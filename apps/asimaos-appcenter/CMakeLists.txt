@@ -24,6 +24,7 @@ qt_add_qml_module(asimaos-appcenter
         DetailsPage.qml
         InstalledPage.qml
         UpdatesPage.qml
+        QueueCard.qml
         FilePage.qml
 )
 

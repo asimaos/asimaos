@@ -5,13 +5,13 @@ import QtQuick.Dialogs
 import QtQuick.Controls.Basic as B
 import Asima.Ui
 
-// The versions in the start menu (moved from Asima Updater in Stable 1.12): the current one on top
-// and a backup to go back to. A version that didn't finish starting keeps its place and the backup
-// starts until the person chooses (D58).
+// The versions in the start menu (moved from Asima Updater in Stable 1.12): the current one and a
+// backup to go back to, with Asima Rescue in the person's order. A version that didn't finish
+// starting keeps its place and the next entry starts until the person chooses (D58).
 DPage {
     id: page
     title: qsTr("Versions")
-    subtitle: qsTr("The start menu keeps two versions: the current one on top and a backup, so you can always go back.")
+    subtitle: qsTr("The start menu keeps two versions, the current one and a backup, so you can always go back.")
 
     readonly property var win: B.ApplicationWindow.window
     readonly property var menu: Backend.startMenu
@@ -118,8 +118,9 @@ DPage {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredWidth: 1
-                title: running ? qsTr("Running now") : next ? (modelData.fresh ? qsTr("New version") : qsTr("Current version"))
-                       : backup ? qsTr("Backup version") : unfinished ? qsTr("Didn't finish starting")
+                title: running ? qsTr("Running now")
+                       : next ? (modelData.fresh ? qsTr("New version") : modelData.menuRole === "current" ? qsTr("Current version") : qsTr("Backup version"))
+                       : backup ? qsTr("Backup version") : unfinished ? qsTr("New version")
                        : failed ? qsTr("Didn't start") : qsTr("Older version")
                 icon: running ? "system-run" : next ? "download" : (failed || unfinished) ? "dialog-error" : "edit-undo"
                 tone: running ? "ok" : next ? "accent" : (failed || unfinished) ? "error" : "info"
@@ -211,14 +212,41 @@ DPage {
         }
     }
 
-    // The start menu shows only while a key is held at start (Stable 1.12), unless chosen here.
+    // The start menu: hidden unless a key is held at start (Stable 1.12) or shown, as chosen here;
+    // Asima OS's own entries in the person's order (2026-12-02), the one on top starting by itself.
+    // An update's new version goes first until it has started once (boot.rs).
     Card {
+        id: menuCard
+        readonly property var order: page.menu.order || ["current", "backup", "rescue"]
+        readonly property var rows: order.filter(p => menuCard.present(p))
+        // What starts by itself: a current version on trial first; one without tries left is passed
+        // over (D58); otherwise the first in the order.
+        readonly property string startsFirst: page.menu.currentOnTrial ? "current"
+                                      : rows.find(p => !(p === "current" && page.menu.currentSkipped)) || ""
+        function versionOf(place) {
+            const v = (Backend.versions || []).find(x => x.menuRole === place)
+            return v ? v.version : ""
+        }
+        function present(place) { return place === "rescue" ? !!Backend.rescueStick.available : versionOf(place) !== "" }
+        // Swaps an entry with its neighbour among those shown; one not there (no backup yet) keeps
+        // its place in the order.
+        function move(place, step) {
+            const i = rows.indexOf(place), j = i + step
+            if (i < 0 || j < 0 || j >= rows.length)
+                return
+            const o = order.slice()
+            o[o.indexOf(rows[i])] = rows[j]
+            o[o.indexOf(rows[j])] = rows[i]
+            Backend.setStartOrder(o)
+        }
         Layout.fillWidth: true
         title: qsTr("The start menu")
-        subtitle: page.menu.shown ? qsTr("Shows for three seconds at every start.")
-                                  : qsTr("Hidden: the computer starts straight away. Hold Space while it starts to choose a version or Asima Rescue.")
-        icon: "view-list-symbolic"
+        subtitle: (page.menu.shown ? qsTr("Shows for three seconds at every start.")
+                                   : qsTr("Hidden: the computer starts straight away. Hold Space while it starts to choose."))
+                  + " " + qsTr("The entry on top starts by itself. After an update, the new version goes first until it has started once.")
+        icon: "view-list-text"
         tone: "info"
+        spacing: 0
         actions: [
             DSwitch {
                 checked: !!page.menu.shown
@@ -226,31 +254,34 @@ DPage {
                 Accessible.name: qsTr("Show the start menu at every start")
             }
         ]
-    }
-
-    // Other systems in the start menu (Windows, another Linux…): once, at the next start.
-    Card {
-        visible: Backend.otherSystems.length > 0
-        Layout.fillWidth: true
-        title: qsTr("Other systems")
-        subtitle: qsTr("They are in the start menu too. From here, one starts at the next start only.")
-        icon: "computer"
-        spacing: 0
         Repeater {
-            model: Backend.otherSystems
+            model: menuCard.rows
             delegate: ListRow {
-                id: otherRow
+                id: placeRow
                 required property var modelData
                 required property int index
                 Layout.fillWidth: true
-                iconName: "computer"
-                title: modelData.name
-                separator: index < Backend.otherSystems.length - 1
+                iconName: modelData === "rescue" ? "tools-wizard" : modelData === "backup" ? "edit-undo" : "system-run"
+                title: modelData === "current" ? qsTr("Asima OS %1 (current)").arg(menuCard.versionOf("current"))
+                       : modelData === "backup" ? qsTr("Asima OS %1 (backup)").arg(menuCard.versionOf("backup"))
+                       : qsTr("Asima Rescue")
+                subtitle: modelData === menuCard.startsFirst ? qsTr("Starts by itself")
+                          : modelData === "current" && page.menu.currentSkipped ? qsTr("Didn't finish starting: passed over until you choose above")
+                          : ""
+                separator: index < menuCard.rows.length - 1
                 DButton {
-                    text: qsTr("Start it once")
-                    variant: "secondary"
-                    iconName: "system-reboot"
-                    onClicked: Backend.startOtherOnce(otherRow.modelData.id, otherRow.modelData.name)
+                    text: qsTr("Up")
+                    iconName: "go-up"
+                    variant: "ghost"
+                    enabled: placeRow.index > 0
+                    onClicked: menuCard.move(placeRow.modelData, -1)
+                }
+                DButton {
+                    text: qsTr("Down")
+                    iconName: "go-down"
+                    variant: "ghost"
+                    enabled: placeRow.index < menuCard.rows.length - 1
+                    onClicked: menuCard.move(placeRow.modelData, 1)
                 }
             }
         }
@@ -335,7 +366,7 @@ DPage {
         Layout.fillWidth: true
         title: qsTr("Asima Rescue on a USB stick")
         subtitle: qsTr("Asima Rescue is in the start menu. On a USB stick it also helps when this computer's own disk won't start at all. Any stick from 1 GB; everything on it is erased.")
-        icon: "media-removable"
+        icon: "drive-removable-media"
         tone: "info"
         spacing: 0
         readonly property var stick: Backend.rescueStick

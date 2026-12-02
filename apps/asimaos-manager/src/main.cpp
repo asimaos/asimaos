@@ -33,7 +33,7 @@ int main(int argc, char *argv[])
     const QCommandLineOption themeOpt(QStringLiteral("theme"), QStringLiteral("system, light or dark."), QStringLiteral("mode"), QStringLiteral("system"));
     const QCommandLineOption pageOpt(QStringLiteral("page"), QStringLiteral("Page to open."), QStringLiteral("page"), QStringLiteral("home"));
     const QCommandLineOption stateOpt(QStringLiteral("state"),
-        QStringLiteral("Demo state for screenshots, dash-separated: laptop, ideapad (battery care at a level the laptop sets), webcam (a normal webcam not switched on), enrolling (fingerprint), face (face scan)."), QStringLiteral("state"));
+        QStringLiteral("Demo state for screenshots, dash-separated: laptop, webcam (a normal webcam not switched on), enrolling (fingerprint), face (face scan)."), QStringLiteral("state"));
     const QCommandLineOption sizeOpt(QStringLiteral("size"), QStringLiteral("Window size WxH."), QStringLiteral("size"));
     const QCommandLineOption delayOpt(QStringLiteral("delay"), QStringLiteral("Screenshot delay in ms."), QStringLiteral("ms"), QStringLiteral("1800"));
     const QCommandLineOption shotOpt(QStringLiteral("screenshot"), QStringLiteral("Render the window to a PNG and quit."), QStringLiteral("file"));
@@ -51,8 +51,6 @@ int main(int argc, char *argv[])
         const QStringList state = parser.value(stateOpt).split(QLatin1Char('-'), Qt::SkipEmptyParts);
         if (state.contains(QLatin1String("laptop")))
             backend.setDemoDevice(QStringLiteral("laptop"));
-        if (state.contains(QLatin1String("ideapad")))
-            backend.setDemoDevice(QStringLiteral("ideapad"));
         if (state.contains(QLatin1String("enrolling")))
             fingerprint.setDemoState(QStringLiteral("enrolling"));
         // The sample handheld has no camera; the sample laptop has an infrared one.

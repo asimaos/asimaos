@@ -12,6 +12,8 @@ Rectangle {
     property var app: ({})
     readonly property bool remoteIcon: /^(https?|file):/.test(app.icon || "")
     readonly property var win: B.ApplicationWindow.window
+    // "install" or "remove" while that waits in the queue or runs: one tap is enough.
+    readonly property string pendingAction: Backend.pending[(app.kind || "") + ":" + (app.id || "")] || ""
     implicitHeight: Math.max(96, body.implicitHeight + 28)
     radius: Theme.radiusL
     color: Theme.surface
@@ -73,9 +75,9 @@ Rectangle {
                 spacing: 6
                 DButton {
                     visible: !card.app.installed && !card.app.needsDev
-                    text: qsTr("Install")
+                    text: card.pendingAction === "install" ? qsTr("Installing…") : qsTr("Install")
                     variant: "primary"
-                    enabled: !card.app.missing
+                    enabled: !card.app.missing && card.pendingAction === ""
                     onClicked: Backend.install(card.app)
                 }
                 DButton {
@@ -98,8 +100,9 @@ Rectangle {
                 }
                 DButton {
                     visible: !!card.app.installed
-                    text: qsTr("Remove")
+                    text: card.pendingAction === "remove" ? qsTr("Removing…") : qsTr("Remove")
                     variant: "ghost"
+                    enabled: card.pendingAction === ""
                     onClicked: card.win.confirm({
                         title: qsTr("Remove %1?").arg(card.app.name),
                         text: card.app.container ? qsTr("The container and everything installed in it are deleted.")

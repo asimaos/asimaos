@@ -271,7 +271,7 @@ DPage {
         ListRow {
             Layout.fillWidth: true
             title: qsTr("Unlocking the screen")
-            subtitle: qsTr("Choose Face or Fingerprint on the lock screen, next to the password")
+            subtitle: qsTr("The lock screen shows a Face and a Fingerprint button under the password: tap one and it starts the camera or the reader for a short time. Each shows once a face or a finger is set up here.")
             DSwitch { checked: !!page.bio.useUnlock; onToggled: Backend.set("biometrics", "useUnlock", checked) }
         }
         // D37, D47: never on its own; the person taps the button in the password dialog each time.

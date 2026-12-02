@@ -25,10 +25,7 @@ DPage {
     Component.onCompleted: {
         if (Backend.demo && page.selected.length)
             Tester.start(page.selected, page.current.kind)
-        Backend.readLibrary()
     }
-    // Games whose buttons Steam Input changes with a layout of your own (Stable 1.12, read-only).
-    readonly property var layouts: (Backend.library.games || []).filter(g => (g.layouts || []).length > 0)
     Component.onDestruction: Tester.stop()
 
     headerActions: [
@@ -249,36 +246,6 @@ DPage {
             ListRow { Layout.fillWidth: true; title: qsTr("PlayStation (DualSense, DualShock 4)"); subtitle: qsTr("Light bar, rumble, touchpad and motion"); value: qsTr("Ready"); tone: "ok" }
             ListRow { Layout.fillWidth: true; title: qsTr("Nintendo Switch Pro, Joy-Con"); subtitle: qsTr("USB and Bluetooth"); value: qsTr("Ready"); tone: "ok" }
             ListRow { Layout.fillWidth: true; title: qsTr("8BitDo and others"); subtitle: qsTr("Firmware updates through Discover"); value: qsTr("Ready"); tone: "ok"; separator: false }
-        }
-    }
-
-    // ── Steam Input (Stable 1.12) ───────────────────────────────────────────
-    Card {
-        Layout.fillWidth: true
-        title: qsTr("Your Steam Input layouts")
-        subtitle: qsTr("Steam changes what the buttons do in these games, with layouts you made or picked. Steam keeps them: the game's ⚙ → Controller settings.")
-        icon: "input-gamepad"
-        tone: "info"
-        spacing: 0
-        actions: [ DButton { text: qsTr("Open Steam"); variant: "ghost"; onClicked: Backend.openSteam("steam://open/games") } ]
-        Repeater {
-            model: page.layouts
-            delegate: ListRow {
-                required property var modelData
-                required property int index
-                Layout.fillWidth: true
-                iconName: "applications-games"
-                title: modelData.name
-                value: modelData.layouts.join(" · ")
-                separator: index < page.layouts.length - 1
-            }
-        }
-        UiText {
-            visible: page.layouts.length === 0
-            Layout.fillWidth: true
-            text: qsTr("No game has a layout of your own: Steam uses each game's standard one.")
-            tone: "muted"
-            wrapMode: Text.WordWrap
         }
     }
 }

@@ -2,9 +2,10 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-// The About page of every Asima OS app (Stable 1.12): the app and its version, the system it runs on,
-// its licence and where to find more. Links open in the browser: the app itself never goes online
-// (D2). Shown from the "About" entry at the bottom of the Sidebar.
+// The About page of every Asima OS app (Stable 1.12): the app and its version, the system it runs on
+// and its licence. No web links: a version may be used for years and addresses change (only Asima
+// App Center, whose sources people can change, carries addresses). Shown from the "About" entry at
+// the bottom of the Sidebar.
 DPage {
     id: about
     property string appName
@@ -46,34 +47,5 @@ DPage {
         ListRow { title: qsTr("System"); value: OsInfo.name }
         ListRow { title: qsTr("Release"); value: OsInfo.release.length > 0 ? OsInfo.release : "—" }
         ListRow { title: qsTr("Version"); value: OsInfo.build.length > 0 ? OsInfo.build : "—"; separator: false }
-    }
-
-    Card {
-        Layout.fillWidth: true
-        title: qsTr("More")
-        subtitle: qsTr("These open in your browser.")
-
-        Repeater {
-            model: [
-                { title: qsTr("Website"), subtitle: "asimaos.pages.dev", url: "https://asimaos.pages.dev/" },
-                { title: qsTr("Guides"), subtitle: qsTr("How to install, update and repair"), url: "https://asimaos.pages.dev/guides/" },
-                { title: qsTr("Source code"), subtitle: "github.com/asimaos/asimaos", url: "https://github.com/asimaos/asimaos" },
-                { title: qsTr("Credits"), subtitle: qsTr("Everyone whose work Asima OS builds on"), url: "https://asimaos.pages.dev/credits/" }
-            ]
-            delegate: ListRow {
-                id: linkRow
-                required property var modelData
-                required property int index
-                title: linkRow.modelData.title
-                subtitle: linkRow.modelData.subtitle
-                separator: linkRow.index < 3
-                DButton {
-                    text: qsTr("Open")
-                    iconName: "external-link"
-                    Accessible.name: qsTr("Open %1 in the browser").arg(linkRow.modelData.title)
-                    onClicked: Qt.openUrlExternally(linkRow.modelData.url)
-                }
-            }
-        }
     }
 }

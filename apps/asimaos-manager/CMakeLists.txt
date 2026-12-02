@@ -6,10 +6,6 @@ qt_add_executable(asimaos-manager
     src/fingerprint.cpp
     src/faceunlock.h
     src/faceunlock.cpp
-    src/batterycare.h
-    src/batterycare.cpp
-    src/devicereadings.h
-    src/devicereadings.cpp
 )
 
 # The QML type registration (generated) includes the singletons' headers from src/.
@@ -29,16 +25,10 @@ qt_add_qml_module(asimaos-manager
         BiometricsPage.qml
         HardwarePage.qml
         ShieldPage.qml
-        SensorsPage.qml
-        PrivacyPage.qml
 )
-
-# Battery care through KDE's own charge-limit helper (PowerDevil's, over KAuth).
-find_package(KF6Auth REQUIRED)
 
 target_link_libraries(asimaos-manager PRIVATE
     Qt6::Gui Qt6::Quick Qt6::QuickControls2 Qt6::DBus
-    KF6::AuthCore
     asimaos_ui
     asimaos_uiplugin
     asimaos_common

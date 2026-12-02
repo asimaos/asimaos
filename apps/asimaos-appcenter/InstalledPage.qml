@@ -15,6 +15,9 @@ DPage {
 
     headerActions: [ DButton { text: qsTr("Look again"); variant: "ghost"; iconName: "view-refresh"; onClicked: Backend.refreshInstalled() } ]
 
+    // What is being installed or removed now, and what waits after it.
+    QueueCard { jobActions: ["install", "remove"] }
+
     // Every kind's leftovers at once (Asima Maintenance's storage card links here).
     Card {
         Layout.fillWidth: true

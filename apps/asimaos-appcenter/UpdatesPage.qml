@@ -16,6 +16,9 @@ DPage {
         DButton { text: qsTr("Update all"); variant: "primary"; iconName: "update-none"; onClicked: Backend.updateAll() }
     ]
 
+    // The updates running now and waiting after it.
+    QueueCard { jobActions: ["update"] }
+
     Repeater {
         model: Backend.updates.kinds || []
         delegate: ListRow {

@@ -149,7 +149,7 @@ declare -A SHOTS=(
     [asimaos-updater]="updates updates:update-ready updates:update-installing updates:update-done updates:update-error"
     [asimaos-maintenance]="overview health@1320x2600 health:health-report@1320x2600 backups backups:backup-tab backups:backup-restore backups:backup-setup security security:security-setup@1320x1600
                           security:security-pending security:security-plain security:security-pin@1320x1600 security:security-keys security:security-retiring security:security-ownkeys security:security-ownkeys-setup=ownkeys-setup@1320x1300 changes reset@1320x1900 reset:reset-key versions@1320x1900 versions:versions-unfinished@1320x1900"
-    [asimaos-manager]="home@1320x1010 power@1320x1500 power:ideapad@1320x1500 display display:laptop biometrics biometrics:enrolling hardware@1320x1900 sensors@1320x1100 shield privacy home:laptop@1320x1110
+    [asimaos-manager]="home@1320x1010 power@1320x1500 display display:laptop biometrics biometrics:enrolling hardware@1320x1300 shield home:laptop@1320x1110
                       biometrics:laptop biometrics:laptop-face biometrics:webcam"
     [asimaos-gaming]="gaming games@1320x1400 controllers@1320x1500 handheld@1320x1500 lighting gaming:laptop"
     [asimaos-dev]="containers@1320x1300 machines machines:gpu storage tools ports"

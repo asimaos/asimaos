@@ -91,27 +91,13 @@ DPage {
             spacing: 0
             ListRow {
                 Layout.fillWidth: true
-                title: qsTr("Performance overlay")
-                subtitle: qsTr("FPS, temperatures and load on top of games (MangoHud)")
-                DSwitch { checked: !!page.g.overlay; onToggled: Backend.set("gaming", "overlay", checked) }
-            }
-            ListRow {
-                Layout.fillWidth: true
-                title: qsTr("GameMode")
-                subtitle: page.g.gamemodeClients > 0 ? qsTr("Boosting %n game(s) right now", "", page.g.gamemodeClients)
-                                                    : qsTr("Turns on automatically when a game asks for it")
+                // Feral's GameMode, not game mode (Steam's full-screen session, below): an automatic
+                // boost that games ask for themselves.
+                title: qsTr("Game boost")
+                subtitle: page.g.gamemodeClients > 0 ? qsTr("Boosting %n game(s) right now (Feral GameMode)", "", page.g.gamemodeClients)
+                                                    : qsTr("Games that ask for it run faster while they play (Feral GameMode)")
                 value: page.g.gamemode ? qsTr("Ready") : qsTr("Not running")
                 tone: page.g.gamemode ? "ok" : "neutral"
-            }
-            ListRow {
-                Layout.fillWidth: true
-                title: qsTr("Virtual surround for headphones")
-                subtitle: qsTr("A 7.1 sound output that places each sound around you; choose it in the volume menu")
-                DSwitch {
-                    checked: Backend.virtualSurround
-                    onToggled: Backend.setVirtualSurround(checked)
-                    Accessible.name: qsTr("Virtual surround for headphones")
-                }
             }
             ListRow {
                 Layout.fillWidth: true
@@ -214,75 +200,7 @@ DPage {
         tone: "accent"
         iconName: "input-gamepad"
         title: page.g.steam ? qsTr("Steam is installed") : qsTr("Get your games")
-        text: qsTr("Steam, Heroic (Epic, GOG) and Lutris come from Flathub, in Asima App Center. Asima OS already has the drivers, GameMode and controller support they need.")
+        text: qsTr("Steam, Heroic (Epic, GOG) and Lutris come from Flathub, in Asima App Center. Asima OS already has the drivers, the game boost and controller support they need.")
         DButton { text: qsTr("Asima App Center"); variant: "secondary"; iconName: "applications-all-symbolic"; onClicked: Backend.openApp("asimaos-appcenter --page store") }
-    }
-
-    // ── Benchmark (Stable 1.12): this computer against itself ───────────────
-    Card {
-        id: bench
-        readonly property var b: Backend.benchmark
-        readonly property var now: b.now || ({})
-        readonly property var before: b.before || ({})
-        Layout.fillWidth: true
-        title: qsTr("Benchmark")
-        subtitle: qsTr("Compare this computer with itself: after a driver, a setting or an update. Close games and big apps first.")
-        icon: "speedometer"
-        tone: "info"
-        spacing: 0
-        actions: [
-            DButton {
-                text: bench.b.running === "cpu" || bench.b.running === "disk" ? qsTr("Measuring…") : qsTr("Processor and disk")
-                variant: "ghost"
-                enabled: !bench.b.running
-                onClicked: Backend.runBenchmark("quick")
-            },
-            DButton {
-                text: bench.b.running === "gpu" ? qsTr("Measuring…") : qsTr("Graphics (2 min)")
-                variant: "ghost"
-                enabled: !bench.b.running
-                onClicked: Backend.runBenchmark("gpu")
-            }
-        ]
-        function compare(key, unit) {
-            const n = bench.now[key], p = bench.before[key]
-            if (!(n > 0))
-                return ""
-            const text = Math.round(n) + unit
-            if (!(p > 0))
-                return text
-            const change = Math.round((n - p) / p * 100)
-            return change === 0 ? qsTr("%1 · same as before").arg(text)
-                 : change > 0 ? qsTr("%1 · %2 % faster than before").arg(text).arg(change)
-                              : qsTr("%1 · %2 % slower than before").arg(text).arg(-change)
-        }
-        Repeater {
-            model: [
-                { key: "cpu", title: qsTr("Processor, every core"), unit: " MB/s", icon: "view-process-system" },
-                { key: "write", title: qsTr("Disk, writing"), unit: " MB/s", icon: "drive-harddisk-symbolic" },
-                { key: "read", title: qsTr("Disk, reading"), unit: " MB/s", icon: "drive-harddisk-symbolic" },
-                { key: "gpu", title: qsTr("Graphics (Vulkan)"), unit: "", icon: "video-display" }
-            ].filter(r => bench.now[r.key] > 0)
-            delegate: ListRow {
-                required property var modelData
-                required property int index
-                Layout.fillWidth: true
-                iconName: modelData.icon
-                title: modelData.title
-                value: bench.compare(modelData.key, modelData.unit)
-            }
-        }
-        UiText {
-            visible: !(bench.now.cpu > 0) && !(bench.now.gpu > 0)
-            text: qsTr("No results yet.")
-            tone: "muted"
-        }
-        UiText {
-            visible: !!bench.now.when
-            Layout.topMargin: 6
-            text: qsTr("Measured %1. Higher is faster.").arg(bench.now.when || "")
-            variant: "small"
-            tone: "subtle"
-        }
     }
 }

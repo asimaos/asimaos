@@ -13,7 +13,6 @@
 #   asimaos backup                 back up now
 #   asimaos report [FILE]          make a problem report (shown, or saved to FILE)
 #   asimaos shield [public|home|developer]          show or set the firewall zone
-#   asimaos battery [PERCENT]      show or set the battery's charge limit
 #   asimaos usb list               USB sticks that can be written
 #   asimaos usb write IMAGE DEVICE write an Asima OS ISO to a USB stick (never to the Asima OS disk)
 set -euo pipefail
@@ -117,15 +116,6 @@ shield)
         say "Asima Shield: $1 zone"
     else
         status Manager1 | jq -r '"Asima Shield: \(.shield.zone) zone\(if .shield.killSwitch then ", VPN kill switch on" else "" end)"'
-    fi
-    ;;
-battery)
-    if [[ -n ${1:-} ]]; then
-        [[ $1 =~ ^[0-9]+$ ]] || die "usage: asimaos battery [PERCENT]"
-        call Manager1 Set ssv power chargeLimit i "$1" >/dev/null
-        say "The battery charges up to $1 %."
-    else
-        status Manager1 | jq -r 'if .device.chargeLimit.supported then "The battery charges up to \(.device.chargeLimit.value) %." else "This computer has no charge limit." end'
     fi
     ;;
 usb)

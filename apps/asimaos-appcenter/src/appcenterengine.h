@@ -61,8 +61,12 @@ class AppCenterEngine : public QObject
     Q_PROPERTY(QVariantList installed READ installed NOTIFY installedChanged)
     // { checking, total, kinds: [{ kind, title, count, names }] }
     Q_PROPERTY(QVariantMap updates READ updates NOTIFY updatesChanged)
-    // { busy, title, detail, percent (0–100, -1 while unknown), waiting }
+    // { busy, title, detail, percent (0–100, -1 while unknown), waiting, queue: [{ title, action
+    // (install, remove, update, other), running }] }
     Q_PROPERTY(QVariantMap job READ job NOTIFY jobChanged)
+    // The apps asked for and not finished yet: { "kind:id": "install" | "remove" }, so a second tap
+    // waits for the first and the buttons say what is happening.
+    Q_PROPERTY(QVariantMap pending READ pending NOTIFY jobChanged)
     // An app file opened with Asima App Center: { path, name, kind, title, detail, size, ok, problem }.
     Q_PROPERTY(QVariantMap file READ file NOTIFY fileChanged)
     // Each kind: [{ id, title, icon, ready, dev (set up in Asima Dev) }].
@@ -107,6 +111,7 @@ public:
     QVariantList rows() const { return m_rows; }
     QVariantList installed() const { return m_installed; }
     QVariantMap updates() const { return m_updates; }
+    QVariantMap pending() const { return m_pending; }
     QVariantMap job() const;
     QVariantMap file() const { return m_file; }
     QVariantList kinds() const;
@@ -134,6 +139,7 @@ public:
     // development-only kinds are set up from Asima Dev's Developer tools page, which asks for it
     // here (asimaos-appcenter --set-up KIND).
     Q_INVOKABLE void setUp(const QString &kind);
+    void getAsimaHub();   // `--set-up asimahub`: Asima Maintenance's and Asima Manager's "Get Asima Hub"
     // Asima Dev, on one of its pages (tools: the developer tools).
     Q_INVOKABLE void openDev(const QString &page);
     // Sources: a kind's catalogue on or off; Flatpak remotes added (a .flatpakrepo address, or a
@@ -146,6 +152,7 @@ public:
     QVariantList catalogues() const;
     // The person's own address for one of them ("" removes it); https only.
     Q_INVOKABLE void setCatalogue(const QString &id, const QString &url);
+    Q_INVOKABLE void setCatalogueFirst(const QString &id, bool first);
     // The address this version ships for `id`.
     static QString catalogue(const QString &id);
     // tool: cleanup, repair, unused (Flatpak), menu (AppImage), garbage (Nix), stop, remove (Android) …
@@ -206,6 +213,8 @@ private:
         QList<Step> steps;
         bool setUp = false;                       // sets its kind up
         std::function<QList<Step>()> prepare;     // the steps, made when the job starts (after a set-up)
+        QString action;                           // install, remove or update (the queue the pages show)
+        QString pendingKey;                       // "kind:id" of the app it is for (see m_pending)
     };
 
     void loadRows();
@@ -233,6 +242,8 @@ private:
     void loadDemo();
     void applyCaches(const QVariantList &apps, bool on);
 
+    QVariantMap m_pending;                    // see the property pending
+    void dropPending(const QString &key);
     void enqueue(const Job &job);
     int jobPercent() const;
     void runNext();

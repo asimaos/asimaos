@@ -193,7 +193,7 @@ DPage {
         icon: "computer"
         tone: "info"
         spacing: 0
-        actions: [ DButton { text: qsTr("Open Virtual Machine Manager"); variant: "ghost"; onClicked: Backend.openApp("flatpak run org.virt_manager.virt-manager") } ]
+        actions: [ DButton { text: qsTr("Open Virtual Machine Manager"); variant: "ghost"; onClicked: Backend.openVirtManager() } ]
         Repeater {
             model: page.vms
             delegate: ColumnLayout {

@@ -14,7 +14,6 @@ DPage {
     readonly property var win: B.ApplicationWindow.window
     readonly property int total: Backend.health.length
     readonly property int passed: Backend.health.filter(h => h.tone === "ok").length
-    readonly property var load: Backend.load
     readonly property var start: Backend.startTime
     function secs(v) { return v >= 60 ? qsTr("%1 min %2 s").arg(Math.floor(v / 60)).arg(Math.round(v % 60)) : qsTr("%1 s").arg(v.toFixed(1)) }
     function phaseName(id) {
@@ -295,89 +294,6 @@ DPage {
                 tone: "subtle"
                 wrapMode: Text.WordWrap
             }
-        }
-    }
-
-    // ── Why is the fan loud? (Stable 1.12) ────────────────────────────────────
-    Card {
-        Layout.fillWidth: true
-        title: qsTr("Why is the fan loud?")
-        subtitle: qsTr("What keeps the processor busy right now: apps, the system's services and the kernel.")
-        icon: "speedometer"
-        tone: (page.load.busy || 0) > 0.6 ? "warn" : "info"
-        spacing: 0
-        actions: [
-            DButton {
-                text: page.load.measuring ? qsTr("Measuring…") : page.load.users ? qsTr("Measure again") : qsTr("Measure")
-                variant: "ghost"
-                iconName: "view-refresh"
-                enabled: !page.load.measuring
-                onClicked: Backend.measureLoad()
-            },
-            DButton {
-                text: qsTr("System Monitor")
-                variant: "ghost"
-                iconName: "utilities-system-monitor"
-                onClicked: Backend.openApp("plasma-systemmonitor")
-            }
-        ]
-        RowLayout {
-            visible: !!page.load.users
-            Layout.fillWidth: true
-            Layout.bottomMargin: 8
-            spacing: 28
-            ColumnLayout {
-                spacing: 2
-                UiText { text: qsTr("Processor busy"); variant: "small"; tone: "muted" }
-                UiText { text: Math.round((page.load.busy || 0) * 100) + " %"; variant: "subtitle" }
-            }
-            Repeater {
-                model: Object.keys(page.load.temps || {}).filter(k => ["cpu", "gpu"].includes(k))
-                delegate: ColumnLayout {
-                    id: temp
-                    required property var modelData
-                    spacing: 2
-                    UiText { text: temp.modelData === "cpu" ? qsTr("Processor") : qsTr("Graphics"); variant: "small"; tone: "muted" }
-                    UiText { text: page.load.temps[temp.modelData] + " °C"; variant: "subtitle" }
-                }
-            }
-            Repeater {
-                model: page.load.fans || []
-                delegate: ColumnLayout {
-                    id: fan
-                    required property var modelData
-                    spacing: 2
-                    UiText { text: fan.modelData.label; variant: "small"; tone: "muted" }
-                    UiText { text: fan.modelData.rpm + " rpm"; variant: "subtitle" }
-                }
-            }
-            Item { Layout.fillWidth: true }
-        }
-        Repeater {
-            model: page.load.users || []
-            delegate: ListRow {
-                required property var modelData
-                required property int index
-                Layout.fillWidth: true
-                iconName: modelData.icon
-                title: modelData.name
-                subtitle: modelData.kind === "service" ? qsTr("A system service") : modelData.kind === "kernel" ? qsTr("Drivers and the kernel's own work")
-                          : modelData.kind === "program" ? qsTr("A program") : qsTr("An app")
-                value: qsTr("%1 % of one core").arg(modelData.core)
-                separator: index < page.load.users.length - 1
-            }
-        }
-        UiText {
-            visible: !page.load.users && !page.load.measuring
-            text: qsTr("Measure for a few seconds while the fan is loud.")
-            tone: "muted"
-        }
-        UiText {
-            visible: !!page.load.users && page.load.users.length === 0
-            text: qsTr("Nothing used the processor noticeably just now. A loud fan with an idle processor often means dust in the air vents.")
-            tone: "muted"
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
         }
     }
 

@@ -279,19 +279,21 @@ fn loader_trial(root: &Root, esp: &Path, staged: &Path) -> Result<Option<String>
 }
 
 /// After a start that systemd-bless-boot marked good (asimaos-finish-update.service):
-/// 1. after a fallback (the new version used up its tries, the backup started), the start menu
-///    says the new one didn't finish starting; nothing moves until the person chooses in Asima
-///    Maintenance (D58);
+/// 1. the start menu is in the person's order again (a new version went first for its trial);
+///    after a fallback (the new version used up its tries, the backup started), it says the new
+///    one didn't finish starting; nothing moves until the person chooses in Asima Maintenance
+///    (D58);
 /// 2. the boot loader, the shim and Rescue from an update are installed, only now that this
 ///    version has proven it starts. Returns what was done.
 pub fn finish(root: &Root, running: &str) -> Result<Vec<String>> {
     let esp = esp(root);
     let mut done = Vec::new();
     // loader.conf as this version writes it (Stable 1.12: the menu shows while a key is held),
-    // keeping the person's choice to see it at every start.
+    // keeping the person's choices: the menu at every start, and the order.
     if esp.join("loader/loader.conf").is_file() {
-        boot::write_loader_conf(&esp, boot::menu_shown(&esp))?;
+        boot::write_loader_conf(&esp, boot::menu_shown(&esp), &boot::order(&esp))?;
     }
+    boot::apply_order(&esp)?;
     if let Some(failed) = boot::mark_unfinished(&esp, running)? {
         done.push(format!(
             "start menu: Asima OS {failed} didn't finish starting; Asima OS {running} starts until you choose"

@@ -2,7 +2,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-// App sidebar: brand header, navigation (optionally grouped by "section"), footer slot.
+// App sidebar: brand header, navigation (optionally grouped by "section"; it scrolls when long), footer slot
+// (always in view).
 // pages: [{ key, label, icon, section?, badge?, badgeTone? }]
 Rectangle {
     id: sidebar
@@ -47,39 +48,52 @@ Rectangle {
             }
         }
 
-        Repeater {
-            model: sidebar.pages
-            delegate: ColumnLayout {
-                id: entry
-                required property var modelData
-                required property int index
-                readonly property bool newSection: (modelData.section || "") !== ""
-                    && (index === 0 || (sidebar.pages[index - 1].section || "") !== modelData.section)
-                Layout.fillWidth: true
+        // The pages scroll when there are more than fit (App Center's categories); the About entry and
+        // the footer (App Center's running change, its progress) stay in view below them.
+        Flickable {
+            id: navList
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentHeight: navColumn.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            ColumnLayout {
+                id: navColumn
+                width: navList.width
                 spacing: 4
+                Repeater {
+                    model: sidebar.pages
+                    delegate: ColumnLayout {
+                        id: entry
+                        required property var modelData
+                        required property int index
+                        readonly property bool newSection: (modelData.section || "") !== ""
+                            && (index === 0 || (sidebar.pages[index - 1].section || "") !== modelData.section)
+                        Layout.fillWidth: true
+                        spacing: 4
 
-                UiText {
-                    visible: entry.newSection
-                    text: entry.modelData.section || ""
-                    variant: "overline"
-                    tone: "subtle"
-                    Layout.leftMargin: 14
-                    Layout.topMargin: 14
-                    Layout.bottomMargin: 2
-                }
-                NavItem {
-                    Layout.fillWidth: true
-                    label: entry.modelData.label
-                    iconName: entry.modelData.icon
-                    badge: entry.modelData.badge || ""
-                    badgeTone: entry.modelData.badgeTone || "accent"
-                    active: sidebar.current === entry.modelData.key
-                    onClicked: sidebar.navigate(entry.modelData.key)
+                        UiText {
+                            visible: entry.newSection
+                            text: entry.modelData.section || ""
+                            variant: "overline"
+                            tone: "subtle"
+                            Layout.leftMargin: 14
+                            Layout.topMargin: 14
+                            Layout.bottomMargin: 2
+                        }
+                        NavItem {
+                            Layout.fillWidth: true
+                            label: entry.modelData.label
+                            iconName: entry.modelData.icon
+                            badge: entry.modelData.badge || ""
+                            badgeTone: entry.modelData.badgeTone || "accent"
+                            active: sidebar.current === entry.modelData.key
+                            onClicked: sidebar.navigate(entry.modelData.key)
+                        }
+                    }
                 }
             }
         }
-
-        Item { Layout.fillHeight: true }
 
         // Every app's About page (Stable 1.12): the app shows AboutPage for the key "about".
         NavItem {

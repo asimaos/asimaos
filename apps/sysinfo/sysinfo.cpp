@@ -210,7 +210,6 @@ QVariantList supplies(bool device)
             {"cycles", number(b + QStringLiteral("cycle_count"))},
             {"powerW", number(b + QStringLiteral("power_now")) / 1e6},
             {"energyWh", now / 1e6}, {"fullWh", full / 1e6}, {"designWh", design / 1e6},
-            {"chargeLimit", number(b + QStringLiteral("charge_control_end_threshold"))},
             {"hid", QFileInfo(b + QStringLiteral("device")).canonicalFilePath()},
         }));
     }

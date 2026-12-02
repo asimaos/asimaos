@@ -1,10 +1,7 @@
 // Stable 1.12, Asima Maintenance: the disks over time, the last start, the self-maintenance and its
-// window, what keeps the processor busy ("why is the fan loud"), Asima Rescue on a USB stick and
-// restoring single files from a snapshot.
+// window, Asima Rescue on a USB stick and restoring single files from a snapshot.
 
-#include "devicestate.h"
 #include "maintenanceengine.h"
-#include "processuse.h"
 #include "serviceclient.h"
 #include "util.h"
 
@@ -250,31 +247,6 @@ void MaintenanceEngine::setMaintenanceWindow(const QString &window, bool plugged
     m_service->call(QStringLiteral("SetMaintenanceWindow"), {window, pluggedIn}, [done](const QDBusMessage &) { done(); });
 }
 
-// "Why is the fan loud": what keeps the processor busy, everyone's programs and the system's.
-void MaintenanceEngine::measureLoad()
-{
-    if (m_load.value("measuring").toBool())
-        return;
-    if (m_demo) {
-        m_load = item({{"measuring", false}, {"busy", 0.62},
-                       {"users", QVariantList{item({{"name", "Steam"}, {"icon", "steam"}, {"kind", "app"}, {"share", 0.48}, {"core", 310}}),
-                                              item({{"name", "baloo_file_extractor"}, {"icon", "application-x-executable"}, {"kind", "program"}, {"share", 0.21}, {"core", 135}}),
-                                              item({{"name", "packagekit"}, {"icon", "preferences-system-services"}, {"kind", "service"}, {"share", 0.12}, {"core", 78}}),
-                                              item({{"name", tr("The Linux kernel")}, {"icon", "preferences-system-linux"}, {"kind", "kernel"}, {"share", 0.06}, {"core", 40}})}},
-                       {"fans", QVariantList{item({{"label", tr("Fan")}, {"rpm", 4100}})}}, {"temps", item({{"cpu", 84}, {"gpu", 71}})}});
-        return emit loadChanged();
-    }
-    m_load.insert("measuring", true);
-    emit loadChanged();
-    ProcessUse::measure(this, ProcessUse::Whose::Everyone, 4, 8, [this](const QVariantList &users, double busy) {
-        const QVariantMap thermals = DeviceState::thermals();
-        QVariantMap temps = thermals;
-        temps.remove("fans");
-        m_load = item({{"measuring", false}, {"busy", busy}, {"users", users}, {"fans", thermals.value("fans")}, {"temps", temps}});
-        emit loadChanged();
-    });
-}
-
 // ───────────────────────────────────────────────────────────────────────── Asima Rescue on a stick
 
 void MaintenanceEngine::findRescueSticks()
@@ -381,4 +353,21 @@ void MaintenanceEngine::setStartMenuShown(bool shown)
     if (!m_service)
         return needsService(tr("Changing the start menu"));
     m_service->call(QStringLiteral("SetStartMenuShown"), {shown}, [done](const QDBusMessage &) { done(); });
+}
+
+void MaintenanceEngine::setStartOrder(const QStringList &order)
+{
+    const auto done = [this, order] {
+        m_startMenu.insert("order", order);
+        emit versionsChanged();
+    };
+    if (m_demo)
+        return done();
+    if (!m_service)
+        return needsService(tr("Changing the start menu"));
+    // The versions' texts ("starts next time") follow the new order: read the status again.
+    m_service->call(QStringLiteral("SetStartOrder"), {order}, [this, done](const QDBusMessage &) {
+        done();
+        refreshFromService();
+    });
 }

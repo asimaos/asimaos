@@ -37,13 +37,13 @@ class MaintenanceEngine : public QObject
     Q_PROPERTY(QVariantMap reset READ reset NOTIFY resetChanged)
     Q_PROPERTY(QVariantList health READ health NOTIFY healthChanged)
     Q_PROPERTY(QVariantList activity READ activity NOTIFY activityChanged)
-    // Other systems in the start menu (Windows…): [{ id, name }], each can start once (Versions).
-    Q_PROPERTY(QVariantList otherSystems READ otherSystems NOTIFY otherSystemsChanged)
     // The versions in the start menu (Versions page, moved from Asima Updater in Stable 1.12):
     // [{ version, role (running, next, backup, unfinished, failed, kept), menuTitle, statusText,
     //    tone, detail, installed, size, boot, fresh, startedOnce }].
     Q_PROPERTY(QVariantList versions READ versions NOTIFY versionsChanged)
-    // { running, backup, unfinished: { version, tries } (D58), settingsRollback }.
+    // { running, backup, unfinished: { version, tries } (D58), settingsRollback, shown (at every
+    //   start), order: ["current", "backup", "rescue"] (the person's, 2026-12-02), currentOnTrial
+    //   (it goes first), currentSkipped (no tries left, passed over) }.
     Q_PROPERTY(QVariantMap startMenu READ startMenu NOTIFY versionsChanged)
     // Files in /etc that differ from the factory version (System changes page).
     Q_PROPERTY(QVariantList changes READ changes NOTIFY changesChanged)
@@ -68,9 +68,6 @@ class MaintenanceEngine : public QObject
     // { window (any, night, evening), pluggedIn }.
     Q_PROPERTY(QVariantList timers READ timers NOTIFY healthExtrasChanged)
     Q_PROPERTY(QVariantMap maintenanceWindow READ maintenanceWindow NOTIFY healthExtrasChanged)
-    // "Why is the fan loud": { measuring, busy (0–1, all cores), users: [{ name, icon, kind, share,
-    // core }], fans: [{ label, rpm }], temps: { cpu, gpu, … } }.
-    Q_PROPERTY(QVariantMap load READ load NOTIFY loadChanged)
     // Asima Rescue on a USB stick (Versions page): { available (Rescue is on the ESP), sticks:
     // [{ path, name, size, mounted }], looking, last: { device, state (writing, done, failed), error } }.
     Q_PROPERTY(QVariantMap rescueStick READ rescueStick NOTIFY rescueStickChanged)
@@ -102,7 +99,6 @@ public:
     QVariantList health() const { return m_health; }
     QVariantList activity() const { return m_activity; }
     QVariantList changes() const { return m_changes; }
-    QVariantList otherSystems() const { return m_otherSystems; }
     QVariantList versions() const { return m_versions; }
     QVariantMap startMenu() const { return m_startMenu; }
     QVariantMap flatpak() const { return m_flatpak; }
@@ -116,17 +112,18 @@ public:
     QVariantMap startTime() const { return m_startTime; }
     QVariantList timers() const { return m_timers; }
     QVariantMap maintenanceWindow() const { return m_window; }
-    QVariantMap load() const { return m_load; }
     QVariantMap rescueStick() const { return m_rescueStick; }
 
     // The Health page's readings: the disks, the last start and the self-maintenance timers.
     Q_INVOKABLE void readHealthExtras();
-    Q_INVOKABLE void measureLoad();
     Q_INVOKABLE void setMaintenanceWindow(const QString &window, bool pluggedIn);
     Q_INVOKABLE void findRescueSticks();
     Q_INVOKABLE void makeRescueStick(const QString &device);
     // The start menu at every start, or only while a key is held at start (the default).
     Q_INVOKABLE void setStartMenuShown(bool shown);
+    // The order of Asima OS's own start menu entries: ["current", "backup", "rescue"] in any order
+    // (2026-12-02); the one on top starts by itself.
+    Q_INVOKABLE void setStartOrder(const QStringList &order);
     QVariantMap network() const { return m_network; }
     Q_INVOKABLE void shareUpdate(const QUrl &file);
     Q_INVOKABLE void stopSharing();
@@ -150,7 +147,7 @@ public:
     Q_INVOKABLE void makeReport();
     Q_INVOKABLE bool saveReport(const QString &text, const QUrl &file);
     Q_INVOKABLE void copyText(const QString &text);
-    // Asima Hub (the online app): opens it, or its download when it isn't installed (D54).
+    // Asima Hub (the online app): opens it, or has Asima App Center install it.
     Q_INVOKABLE void openHub();
     Q_INVOKABLE void runHealthCheck();
     Q_INVOKABLE void clearHealthHistory();      // forgets the recorded failed starts and crashes
@@ -185,8 +182,6 @@ public:
     // (going back to the backup; "Try it again" and "Keep this one" after a version that didn't
     // finish starting, D58).
     Q_INVOKABLE void startVersionOnce(const QString &version);
-    // Another system in the start menu (Windows…, otherSystems) at the next start only.
-    Q_INVOKABLE void startOtherOnce(const QString &id, const QString &name);
     Q_INVOKABLE void makeVersionCurrent(const QString &version);
     // Every setting back to this version's defaults at the next start (restarts the computer).
     Q_INVOKABLE void resetSettings();
@@ -200,7 +195,6 @@ public:
     Q_INVOKABLE void refresh();
 
 signals:
-    void otherSystemsChanged();
     void versionsChanged();
     void systemChanged();
     void storageChanged();
@@ -218,7 +212,6 @@ signals:
     void backupListChanged();
     void reportChanged();
     void healthExtrasChanged();
-    void loadChanged();
     void rescueStickChanged();
     void networkChanged();
     void toast(const QString &message, const QString &tone);
@@ -244,10 +237,9 @@ private:
     QVariantMap m_account;   // the person using the app (their name, for restoring a backup)
     QVariantMap m_system, m_storage, m_backup, m_protection, m_reset, m_flatpak;
     QVariantList m_snapshots, m_health, m_activity, m_changes;
-    QVariantList m_otherSystems;
     QVariantList m_versions;
     QVariantList m_disks, m_timers;
-    QVariantMap m_startTime, m_window, m_load, m_rescueStick, m_network;
+    QVariantMap m_startTime, m_window, m_rescueStick, m_network;
     QNetworkAccessManager *m_net = nullptr;   // downloads from another PC on this network
     void loadDemoExtras();
     void readTimers();

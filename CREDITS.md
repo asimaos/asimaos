@@ -69,8 +69,7 @@ Asima App Center installs them; the stores and registries are run by these proje
 - [Steam](https://store.steampowered.com/) and [gamescope](https://github.com/ValveSoftware/gamescope),
   by Valve: the games, and game mode.
 - [sched_ext's schedulers](https://github.com/sched-ext/scx): the gaming CPU scheduler (LAVD).
-- [GameMode](https://github.com/FeralInteractive/gamemode), by Feral Interactive, and
-  [MangoHud](https://github.com/flightlessmango/MangoHud): game tweaks and the overlay.
+- [GameMode](https://github.com/FeralInteractive/gamemode), by Feral Interactive: game boost.
 - [InputPlumber](https://github.com/ShadowBlip/InputPlumber): a handheld's own buttons and gyro.
 - [xpadneo](https://github.com/atar-axis/xpadneo) and [xone](https://github.com/dlundqvist/xone)
   (the maintained fork): Xbox controllers over Bluetooth and through Microsoft's wireless adapter.

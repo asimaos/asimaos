@@ -294,14 +294,19 @@ files and settings kept, updates from then on with the stick's key.
    its hash nor a signer is in `dbx` (`openssl smime -verify`, expiry dates ignored as firmware does);
    otherwise the installed shim and MokManager stay, and a new boot loader is still tried behind them.
 5. **The start menu and boot counting:** systemd-boot shows **"Asima OS 2026.11.18.1 (current)"**,
-   the backup below it and **"Asima Rescue"** last. Each is a Boot Loader Specification entry in
+   the backup below it and **"Asima Rescue"**, in this order unless the person chose another in
+   Asima Maintenance (2026-12-02: the order is noted in `loader.conf` and given to the entries as
+   their `sort-key`; a failed update comes last). Each is a Boot Loader Specification entry in
    `loader/entries/` (`asimaos-current.conf`, `asimaos-backup.conf`, `asimaos-rescue.conf`, and
    `asimaos-failed.conf` for an update that didn't start) pointing at its UKI in `EFI/Asima/`. An
-   update becomes current with five tries (`asimaos-current+5-0.conf`, D58) and the running version
-   becomes the backup; `default asimaos-*` starts the first entry that still has tries, so a version
-   that fails five times falls back to the backup by itself (and to Rescue without a backup). **The
-   menu is never reordered for it (D58):** after the backup's good start the new version's entry
-   only says "didn't finish starting", and the backup keeps starting by itself until the person
+   update becomes current with five tries (`asimaos-current+5-0.conf`, D58), at the top of the menu
+   whatever the order (`sort-key asimaos-0`), and the running version becomes the backup; after the
+   new version's first good start the person's order comes back (`asimaos-finish-update.service`).
+   `default asimaos-*` starts the first entry that still has tries, so a version that fails five
+   times falls back to the next entry by itself (the backup, or Rescue if the person put it above
+   the backup or there is no backup). **The menu is never reordered for it (D58):** after the
+   backup's good start the new version's entry only says "didn't finish starting", and the backup
+   keeps starting by itself until the person
    chooses in Asima Maintenance (or Asima Rescue): "Try it again" (five new tries, in the same
    place) or "Keep this one" (the backup becomes current, the other the failed update, removed with
    the next update). **A power-off while the passphrase is asked doesn't count:** systemd-boot takes
@@ -389,8 +394,8 @@ again.
 
 ## 10. Asima Rescue
 
-One signed UKI, `EFI/Asima/asimaos-rescue.efi`, last in the start menu
-(`builder/stages/55-rescue.sh`). The same kernel; its initramfs is a whole small system that never
+One signed UKI, `EFI/Asima/asimaos-rescue.efi`, last in the start menu unless the person moves it
+up in Asima Maintenance (`builder/stages/55-rescue.sh`). The same kernel; its initramfs is a whole small system that never
 switches to the installed one: systemd runs it from RAM, with `cryptsetup`, `veritysetup`,
 `btrfs-progs`, `mokutil`, `openssl`, `systemd-cryptenroll`, `bootctl`, `aosupd`, the Rescue engine
 (`asimaos-rescue-engine`, which runs `asimaos-engine rescue`) and the Rescue app. The app draws on the firmware framebuffer

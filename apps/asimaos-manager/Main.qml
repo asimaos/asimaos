@@ -25,9 +25,7 @@ B.ApplicationWindow {
         { key: "display", label: qsTr("Display"), icon: "monitor", section: qsTr("Device") },
         { key: "biometrics", label: qsTr("Sign-in & Biometrics"), icon: "fingerprint", section: qsTr("Device") },
         { key: "hardware", label: qsTr("Hardware"), icon: "view-process-system", section: qsTr("Device") },
-        { key: "sensors", label: qsTr("Sensors"), icon: "temperature-normal", section: qsTr("Device") },
-        { key: "shield", label: qsTr("Shield"), icon: "security-high", section: qsTr("Protection") },
-        { key: "privacy", label: qsTr("Camera & Microphone"), icon: "camera-web", section: qsTr("Protection") }
+        { key: "shield", label: qsTr("Shield"), icon: "security-high", section: qsTr("Protection") }
     ]
 
     function navigate(key) { page = key }
@@ -107,8 +105,6 @@ B.ApplicationWindow {
                     case "biometrics": return biometricsPage
                     case "hardware": return hardwarePage
                     case "shield": return shieldPage
-                    case "sensors": return sensorsPage
-                    case "privacy": return privacyPage
                     default: return homePage
                     }
                 }
@@ -128,8 +124,6 @@ B.ApplicationWindow {
     Component { id: biometricsPage; BiometricsPage {} }
     Component { id: hardwarePage; HardwarePage {} }
     Component { id: shieldPage; ShieldPage {} }
-    Component { id: sensorsPage; SensorsPage {} }
-    Component { id: privacyPage; PrivacyPage {} }
     Component { id: aboutPage; AboutPage { appName: qsTr("Asima Manager"); appIcon: "manager"; summary: qsTr("This computer's settings: power and battery, display, sign-in, hardware and sensors, Shield, and the camera and microphone.") } }
 
     ConfirmDialog { id: confirmDialog }

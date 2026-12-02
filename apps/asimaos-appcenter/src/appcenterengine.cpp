@@ -52,11 +52,16 @@ const Catalogue kCatalogues[] = {
     {"crates", QT_TRANSLATE_NOOP("AppCenterEngine", "Rust packages (crates.io)"), "https://crates.io"},
     {"anaconda", QT_TRANSLATE_NOOP("AppCenterEngine", "Conda packages (Anaconda)"), "https://api.anaconda.org"},
     {"homebrew", QT_TRANSLATE_NOOP("AppCenterEngine", "Homebrew formulae"), "https://formulae.brew.sh"},
+    {"homebrew-git", QT_TRANSLATE_NOOP("AppCenterEngine", "Homebrew itself (its Git repository)"), "https://github.com/Homebrew/brew"},
     {"rust", QT_TRANSLATE_NOOP("AppCenterEngine", "Rust's installer (rustup)"), "https://static.rust-lang.org"},
     {"nodejs", QT_TRANSLATE_NOOP("AppCenterEngine", "Node.js downloads"), "https://nodejs.org"},
     {"go", QT_TRANSLATE_NOOP("AppCenterEngine", "Go downloads"), "https://go.dev"},
     {"miniforge", QT_TRANSLATE_NOOP("AppCenterEngine", "Miniforge (Conda)"), "https://github.com/conda-forge/miniforge"},
     {"junest", QT_TRANSLATE_NOOP("AppCenterEngine", "JuNest"), "https://github.com/fsquillace/junest.git"},
+    // Asima Hub, the online app, is never preinstalled: Asima Maintenance and Asima Manager hand
+    // "Get Asima Hub" to App Center (`--set-up asimahub`), the one app whose addresses can change.
+    {"asimahub", QT_TRANSLATE_NOOP("AppCenterEngine", "Asima Hub's download"),
+     "https://github.com/asimaos/asimaos-hub/releases/latest/download/AsimaHub-x86_64.flatpak"},
 };
 
 // The address this version ships.
@@ -65,14 +70,19 @@ QString src(const char *id)
     return AppCenterEngine::catalogue(QString::fromLatin1(id));
 }
 
-// The person's added address for the catalogue `url` belongs to, with the rest of `url` kept; ""
-// when there is none (or `url` already uses it).
+// The other address for the catalogue `url` belongs to, with the rest of `url` kept: the person's
+// added one after this version's, or this version's after the person's when they put theirs first
+// (Sources: "Use mine first"); "" when there is no other.
 QString alternative(const QString &url)
 {
     for (const Catalogue &c : kCatalogues) {
         const QString shipped = QString::fromLatin1(c.url);
         const QString added = QSettings().value(QStringLiteral("Catalogues/") + QLatin1String(c.id)).toString();
-        if (!added.isEmpty() && url.startsWith(shipped) && !url.startsWith(added))
+        if (added.isEmpty())
+            continue;
+        if (url.startsWith(added))
+            return QSettings().value(QStringLiteral("CataloguesFirst/") + QLatin1String(c.id)).toBool() ? shipped + url.mid(added.size()) : QString();
+        if (url.startsWith(shipped))
             return added + url.mid(shipped.size());
     }
     return {};
@@ -328,11 +338,17 @@ void AppCenterEngine::setSourceEnabled(const QString &kind, bool on)
     loadRows();
 }
 
+// The address tried first: this version's, or the person's own when they put it first.
 QString AppCenterEngine::catalogue(const QString &id)
 {
     for (const Catalogue &c : kCatalogues)
-        if (id == QLatin1String(c.id))
+        if (id == QLatin1String(c.id)) {
+            const QSettings settings;
+            const QString added = settings.value(QStringLiteral("Catalogues/") + id).toString();
+            if (!added.isEmpty() && settings.value(QStringLiteral("CataloguesFirst/") + id).toBool())
+                return added;
             return QString::fromLatin1(c.url);
+        }
     return {};
 }
 
@@ -341,7 +357,8 @@ QVariantList AppCenterEngine::catalogues() const
     QVariantList out;
     for (const Catalogue &c : kCatalogues) {
         out << item({{"id", c.id}, {"title", tr(c.title)}, {"url", c.url},
-                     {"added", QSettings().value(QStringLiteral("Catalogues/") + QLatin1String(c.id)).toString()}});
+                     {"added", QSettings().value(QStringLiteral("Catalogues/") + QLatin1String(c.id)).toString()},
+                     {"first", QSettings().value(QStringLiteral("CataloguesFirst/") + QLatin1String(c.id)).toBool()}});
     }
     return out;
 }
@@ -352,6 +369,7 @@ void AppCenterEngine::setCatalogue(const QString &id, const QString &url)
     QSettings settings;
     if (clean.isEmpty()) {
         settings.remove(QStringLiteral("Catalogues/") + id);
+        settings.remove(QStringLiteral("CataloguesFirst/") + id);
     } else {
         if (!clean.startsWith(QLatin1String("https://")) || clean.contains(QLatin1Char(' ')))
             return emit toast(tr("An address must start with https://."), QStringLiteral("warn"));
@@ -360,6 +378,19 @@ void AppCenterEngine::setCatalogue(const QString &id, const QString &url)
     emit sourcesChanged();
     emit toast(clean.isEmpty() ? tr("Your address is removed; this version's stays.")
                                : tr("Saved: App Center tries it when this version's address doesn't answer."),
+               QStringLiteral("ok"));
+}
+
+// The person's own address tried before this version's (or after it again).
+void AppCenterEngine::setCatalogueFirst(const QString &id, bool first)
+{
+    QSettings settings;
+    if (settings.value(QStringLiteral("Catalogues/") + id).toString().isEmpty())
+        return;
+    settings.setValue(QStringLiteral("CataloguesFirst/") + id, first);
+    emit sourcesChanged();
+    emit toast(first ? tr("Your address is tried first; this version's when yours doesn't answer.")
+                     : tr("This version's address is tried first again; yours when it doesn't answer."),
                QStringLiteral("ok"));
 }
 
@@ -1244,6 +1275,10 @@ void AppCenterEngine::install(const QVariantMap &it)
     const QString name = it.value("name").toString();
     if (!validName(id) && kind != QLatin1String("appimage"))
         return emit toast(tr("That name can't be installed."), QStringLiteral("warn"));
+    // Tapped again while it waits or runs: nothing more is queued.
+    const QString key = kind + QLatin1Char(':') + id;
+    if (m_pending.contains(key))
+        return emit toast(tr("%1 is already in the queue.").arg(name), QStringLiteral("info"));
     if (!m_demo && !ready(kind)) {
         // A kind is set up before its first app, in the same queue and with its progress
         // (Stable 1.12). The development-only kinds are set up in Asima Dev.
@@ -1251,6 +1286,8 @@ void AppCenterEngine::install(const QVariantMap &it)
             return openDev(QStringLiteral("tools"));
         if (kind == QLatin1String("snap"))
             return emit toast(tr("The Snap service starts by itself when it's first used; try again in a moment."), QStringLiteral("info"));
+        m_pending.insert(key, QStringLiteral("install"));
+        emit jobChanged();
         if (m_setUpQueued.contains(kind))
             return enqueueInstall(it, true);
         const bool first = !m_afterSetUp.contains(kind);
@@ -1263,7 +1300,17 @@ void AppCenterEngine::install(const QVariantMap &it)
             });
         return;
     }
+    if (!m_demo) {
+        m_pending.insert(key, QStringLiteral("install"));
+        emit jobChanged();
+    }
     enqueueInstall(it, false);
+}
+
+void AppCenterEngine::dropPending(const QString &key)
+{
+    if (m_pending.remove(key))
+        emit jobChanged();
 }
 
 void AppCenterEngine::enqueueInstall(const QVariantMap &it, bool afterSetUp)
@@ -1284,11 +1331,12 @@ void AppCenterEngine::enqueueInstall(const QVariantMap &it, bool afterSetUp)
         return emit toast(tr("%1 is installed.").arg(name), QStringLiteral("ok"));
     }
     const QString done = tr("%1 is installed.").arg(name), failed = tr("%1 could not be installed.").arg(name);
+    const QString key = kind + QLatin1Char(':') + id;
     if (kind == QLatin1String("appimage")) {
         // The newest release's AppImage on GitHub, then a menu entry with AppImageHub's icon.
         const QString repo = it.value("repo").toString();
         getJson(src("github") + QStringLiteral("/repos/") + repo + QStringLiteral("/releases/latest"), 1,
-                [this, it, name, repo, done, failed](const QJsonDocument &d, bool ok) {
+                [this, it, name, repo, done, failed, key](const QJsonDocument &d, bool ok) {
             QString url, asset;
             for (const QJsonValue &a : d.object().value(QStringLiteral("assets")).toArray()) {
                 const QString n = a.toObject().value(QStringLiteral("name")).toString();
@@ -1299,13 +1347,17 @@ void AppCenterEngine::enqueueInstall(const QVariantMap &it, bool afterSetUp)
                     asset = n;
                 }
             }
-            if (!ok || url.isEmpty())
+            if (!ok || url.isEmpty()) {
+                dropPending(key);
                 return emit toast(tr("%1's release on GitHub has no AppImage for this computer.").arg(name), QStringLiteral("warn"));
+            }
             const QString tag = d.object().value(QStringLiteral("tag_name")).toString();
             const QString s = slug(name);
             const QString file = appsDir() + QLatin1Char('/') + s + QStringLiteral(".AppImage");
             const QString icon = share() + QStringLiteral("/icons/hicolor/128x128/apps/asimaos-appimage-") + s + QStringLiteral(".png");
             Job job{QStringLiteral("appimage"), tr("Installing %1").arg(name), done, failed, {}};
+            job.action = QStringLiteral("install");
+            job.pendingKey = key;
             Step get;
             get.title = tr("Downloading %1").arg(asset);
             get.url = url;
@@ -1342,12 +1394,16 @@ void AppCenterEngine::enqueueInstall(const QVariantMap &it, bool afterSetUp)
     }
     if (kind == QLatin1String("android")) {
         // F-Droid's suggested version of the app, then Waydroid installs the file.
-        getJson(src("fdroid") + QStringLiteral("/api/v1/packages/") + id, 1, [this, id, name, done, failed](const QJsonDocument &d, bool ok) {
+        getJson(src("fdroid") + QStringLiteral("/api/v1/packages/") + id, 1, [this, id, name, done, failed, key](const QJsonDocument &d, bool ok) {
             const qint64 code = d.object().value(QStringLiteral("suggestedVersionCode")).toVariant().toLongLong();
-            if (!ok || code <= 0)
+            if (!ok || code <= 0) {
+                dropPending(key);
                 return emit toast(tr("F-Droid doesn't know %1.").arg(name), QStringLiteral("warn"));
+            }
             const QString apk = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QLatin1Char('/') + id + QStringLiteral(".apk");
             Job job{QStringLiteral("android"), tr("Installing %1").arg(name), done, failed, {}};
+            job.action = QStringLiteral("install");
+            job.pendingKey = key;
             Step get;
             get.title = tr("Downloading %1 from F-Droid").arg(name);
             get.url = (src("fdroid") + QStringLiteral("/repo/%1_%2.apk")).arg(id).arg(code);
@@ -1365,12 +1421,19 @@ void AppCenterEngine::enqueueInstall(const QVariantMap &it, bool afterSetUp)
         // Its tool arrives with the set-up before it: the steps are made when the job starts.
         Job job{kind, tr("Installing %1").arg(name), done, failed, {}};
         job.prepare = [this, it] { return installSteps(it); };
+        job.action = QStringLiteral("install");
+        job.pendingKey = key;
         return enqueue(job);
     }
     const QList<Step> steps = installSteps(it);
-    if (steps.isEmpty())
+    if (steps.isEmpty()) {
+        dropPending(key);
         return emit toast(tr("%1 can't be installed from here.").arg(name), QStringLiteral("warn"));
-    enqueue(Job{kind, tr("Installing %1").arg(name), done, failed, steps});
+    }
+    Job job{kind, tr("Installing %1").arg(name), done, failed, steps};
+    job.action = QStringLiteral("install");
+    job.pendingKey = key;
+    enqueue(job);
 }
 
 void AppCenterEngine::remove(const QVariantMap &it)
@@ -1383,10 +1446,17 @@ void AppCenterEngine::remove(const QVariantMap &it)
     }
     if (kind == QLatin1String("windows"))
         return tool(kind, QStringLiteral("bottles"));
+    const QString key = kind + QLatin1Char(':') + it.value("id").toString();
+    if (m_pending.contains(key))
+        return emit toast(tr("%1 is already in the queue.").arg(name), QStringLiteral("info"));
     const QList<Step> steps = removeSteps(it);
     if (steps.isEmpty())
         return emit toast(tr("%1 can't be removed from here.").arg(name), QStringLiteral("warn"));
-    enqueue(Job{kind, tr("Removing %1").arg(name), tr("%1 is removed.").arg(name), tr("%1 could not be removed.").arg(name), steps});
+    Job job{kind, tr("Removing %1").arg(name), tr("%1 is removed.").arg(name), tr("%1 could not be removed.").arg(name), steps};
+    job.action = QStringLiteral("remove");
+    job.pendingKey = key;
+    m_pending.insert(key, QStringLiteral("remove"));
+    enqueue(job);
 }
 
 void AppCenterEngine::open(const QVariantMap &it)
@@ -1438,7 +1508,14 @@ QList<AppCenterEngine::Step> AppCenterEngine::setUpSteps(const QString &kind) co
         Step s;
         s.title = tr("Making Homebrew's folder (/home/linuxbrew)");
         s.unit = QStringLiteral("asimaos-homebrew-setup@%1.service").arg(qEnvironmentVariable("USER"));
-        return {s, run(tr("Getting Homebrew"), kBrew, {QStringLiteral("update"), QStringLiteral("--force"), QStringLiteral("--quiet")})};
+        // Homebrew itself from the address on the Sources page (this version's, or the person's).
+        const QString prefix = QStringLiteral("/home/linuxbrew/.linuxbrew");
+        const Step clone = run(tr("Getting Homebrew"), QStringLiteral("sh"),
+                               {QStringLiteral("-c"),
+                                QStringLiteral("test -x \"$1/bin/brew\" || { rm -rf \"$1/Homebrew\" && git clone --depth=1 -q \"$0\" \"$1/Homebrew\" && "
+                                               "ln -sf ../Homebrew/bin/brew \"$1/bin/brew\"; }"),
+                                src("homebrew-git"), prefix});
+        return {s, clone, run(tr("Bringing Homebrew up to date"), kBrew, {QStringLiteral("update"), QStringLiteral("--force"), QStringLiteral("--quiet")})};
     }
     if (kind == QLatin1String("windows"))
         return {run(tr("Installing Bottles from Flathub"), QStringLiteral("flatpak"),
@@ -1450,7 +1527,18 @@ QList<AppCenterEngine::Step> AppCenterEngine::setUpSteps(const QString &kind) co
         // pipx in a Python environment of its own (the system's Python stays as it is, PEP 668).
         return {run(tr("Making pipx's own Python environment"), QStringLiteral("python3"), {QStringLiteral("-m"), QStringLiteral("venv"), tools() + QStringLiteral("/pipx-venv")}),
                 run(tr("Installing pipx"), tools() + QStringLiteral("/pipx-venv/bin/pip"), {QStringLiteral("install"), QStringLiteral("--quiet"), QStringLiteral("pipx")}),
-                run(tr("Adding pipx to your programs"), QStringLiteral("ln"), {QStringLiteral("-sf"), tools() + QStringLiteral("/pipx-venv/bin/pipx"), home() + QStringLiteral("/.local/bin/pipx")})};
+                [] {
+                    // A new account has no ~/.local/bin yet: made here, so the link can go in.
+                    Step s;
+                    s.title = AppCenterEngine::tr("Adding pipx to your programs");
+                    s.action = [] {
+                        const QString bin = home() + QStringLiteral("/.local/bin");
+                        QDir().mkpath(bin);
+                        QFile::remove(bin + QStringLiteral("/pipx"));
+                        return QFile::link(tools() + QStringLiteral("/pipx-venv/bin/pipx"), bin + QStringLiteral("/pipx"));
+                    };
+                    return s;
+                }()};
     if (kind == QLatin1String("rust"))
         return {get(tr("Downloading rustup"), src("rust") + QStringLiteral("/rustup/dist/x86_64-unknown-linux-gnu/rustup-init"),
                     cache + QStringLiteral("/rustup-init"), src("rust") + QStringLiteral("/rustup/dist/x86_64-unknown-linux-gnu/rustup-init.sha256")),
@@ -1458,13 +1546,41 @@ QList<AppCenterEngine::Step> AppCenterEngine::setUpSteps(const QString &kind) co
     if (kind == QLatin1String("conda"))
         return {get(tr("Downloading Miniforge"), src("miniforge") + QStringLiteral("/releases/latest/download/Miniforge3-Linux-x86_64.sh"),
                     cache + QStringLiteral("/Miniforge3.sh"), src("miniforge") + QStringLiteral("/releases/latest/download/Miniforge3-Linux-x86_64.sh.sha256")),
-                run(tr("Installing Conda (Miniforge)"), QStringLiteral("bash"), {cache + QStringLiteral("/Miniforge3.sh"), QStringLiteral("-b"), QStringLiteral("-p"), home() + QStringLiteral("/miniforge3")})};
+                // -u: a folder left by an earlier try is used again (Miniforge's installer refuses an
+                // existing folder otherwise, so one failed try made every later one fail).
+                run(tr("Installing Conda (Miniforge)"), QStringLiteral("bash"),
+                    {cache + QStringLiteral("/Miniforge3.sh"), QStringLiteral("-b"), QStringLiteral("-u"), QStringLiteral("-p"), home() + QStringLiteral("/miniforge3")})};
     return {};
 }
 
 void AppCenterEngine::setUp(const QString &kind)
 {
+    if (kind == QLatin1String("asimahub"))
+        return getAsimaHub();
     setUpThen(kind, {});
+}
+
+// Asima Hub from its download (a Flatpak bundle), from the address this version ships or the one
+// the person added for it (Sources), installed for everyone like any Flatpak app file.
+void AppCenterEngine::getAsimaHub()
+{
+    if (m_demo)
+        return emit toast(tr("Installing Asima Hub…"), QStringLiteral("info"));
+    const QString bundle = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/AsimaHub-x86_64.flatpak");
+    QDir().mkpath(QFileInfo(bundle).absolutePath());
+    Step get;
+    get.title = tr("Downloading Asima Hub");
+    get.url = src("asimahub");
+    get.path = bundle;
+    Step install;
+    install.title = tr("Installing Asima Hub");
+    install.program = QStringLiteral("flatpak");
+    install.args = {QStringLiteral("install"), QStringLiteral("--system"), QStringLiteral("-y"), QStringLiteral("--bundle"), bundle};
+    Step tidy;
+    tidy.title = install.title;
+    tidy.action = [bundle] { QFile::remove(bundle); return true; };
+    enqueue(Job{QStringLiteral("flatpak"), tr("Getting Asima Hub"), tr("Asima Hub is installed."), tr("Asima Hub could not be installed."),
+                {get, install, tidy}});
 }
 
 void AppCenterEngine::setUpThen(const QString &kind, std::function<void()> then)
@@ -1481,7 +1597,8 @@ void AppCenterEngine::setUpThen(const QString &kind, std::function<void()> then)
             then();
     };
     const auto give_up = [this, kind](const QString &why) {
-        m_afterSetUp.remove(kind);
+        for (const QVariantMap &waiting : m_afterSetUp.take(kind))
+            dropPending(kind + QLatin1Char(':') + waiting.value("id").toString());
         emit toast(why, QStringLiteral("warn"));
     };
     if (kind == QLatin1String("node") || kind == QLatin1String("go")) {
@@ -1796,6 +1913,7 @@ void AppCenterEngine::updateKind(const QString &kind)
                     return;
                 const QString file = m.value("file").toString(), name = m.value("name").toString();
                 Job job{QStringLiteral("appimage"), tr("Updating %1").arg(name), tr("%1 is up to date.").arg(name), tr("Updating %1 failed.").arg(name), {}};
+                job.action = QStringLiteral("update");
                 if (keepPreviousAppImages()) {
                     Step keep;
                     keep.title = tr("Keeping the previous %1").arg(name);
@@ -1822,8 +1940,11 @@ void AppCenterEngine::updateKind(const QString &kind)
         return;
     }
     const QList<Step> steps = updateSteps(kind);
-    if (!steps.isEmpty())
-        enqueue(Job{kind, tr("Updating %1").arg(title), tr("%1 is up to date.").arg(title), tr("Updating %1 failed.").arg(title), steps});
+    if (!steps.isEmpty()) {
+        Job job{kind, tr("Updating %1").arg(title), tr("%1 is up to date.").arg(title), tr("Updating %1 failed.").arg(title), steps};
+        job.action = QStringLiteral("update");
+        enqueue(job);
+    }
 }
 
 void AppCenterEngine::updateAll()
@@ -2044,8 +2165,12 @@ void AppCenterEngine::applyCaches(const QVariantList &apps, bool on)
 QVariantMap AppCenterEngine::job() const
 {
     const bool busy = !m_jobs.isEmpty();
+    QVariantList queue;
+    for (qsizetype i = 0; i < m_jobs.size(); ++i)
+        queue << item({{"title", m_jobs.at(i).title}, {"action", m_jobs.at(i).action.isEmpty() ? QStringLiteral("other") : m_jobs.at(i).action},
+                       {"running", i == 0}});
     return item({{"busy", busy}, {"title", busy ? m_jobs.first().title : QString()}, {"detail", m_detail},
-                 {"percent", jobPercent()}, {"waiting", busy ? int(m_jobs.size()) - 1 : 0}});
+                 {"percent", jobPercent()}, {"waiting", busy ? int(m_jobs.size()) - 1 : 0}, {"queue", queue}});
 }
 
 // How far the running change is, 0–100, from its steps and what the tool says of the step it is
@@ -2254,6 +2379,8 @@ void AppCenterEngine::stepDone(bool ok, const QString &detail)
     if (m_jobs.isEmpty())
         return;
     const Job job = m_jobs.takeFirst();
+    if (!job.pendingKey.isEmpty())
+        m_pending.remove(job.pendingKey);
     m_detail.clear();
     m_percent = -1;
     m_step = -1;

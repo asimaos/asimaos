@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # asimaos-managerd end to end on a private D-Bus bus with a scratch sysfs (no real hardware touched):
-# battery charge limit, where face sign-in may be used, and Asima Shield.
+# where face sign-in may be used, Asima Shield, and that the battery's charge limit is KDE's (not this
+# service's).
 set -uo pipefail
 BIN=${1:-build/services/release/asimaos-managerd}
 T=$(mktemp -d)
@@ -10,6 +11,7 @@ check() { if eval "$2"; then echo "  ok    $1"; else echo "  FAIL  $1"; fails=$(
 call() { busctl --user --json=short call io.github.asimaos.Manager1 /io/github/asimaos/Manager1 io.github.asimaos.Manager1 "$@"; }
 
 # a laptop with an RGB light (Asima Gaming's, not this service's) and a battery with a charge limit
+# (KDE System Settings', not this service's)
 LED=$ROOT/sys/class/leds/input5:rgb:indicator && mkdir -p "$LED"
 echo "red green blue" > "$LED/multi_index"; echo 255 > "$LED/max_brightness"; echo "0 0 0" > "$LED/multi_intensity"; echo 0 > "$LED/brightness"
 BAT=$ROOT/sys/class/power_supply/BAT0 && mkdir -p "$BAT"
@@ -20,12 +22,9 @@ export DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address)
 for _ in $(seq 50); do busctl --user status io.github.asimaos.Manager1 >/dev/null 2>&1 && break; sleep 0.1; done
 
 S=$(call Status)
-check "Status answers without a password"        '[[ $S == *"zone\\\":\\\"home"* && $S == *chargeLimit* && $S == *"useLogin\\\":true"* ]]'
-# Stable 1.12: KDE's charge-limit helper sets the limit; the service remembers it for the next start.
-call Set ssv power chargeLimit i 80 >/dev/null
-check "charge limit remembered (80 %)"            'grep -qx LIMIT=80 $ROOT/etc/asimaos/battery.conf'
-call Set ssv power chargeLimit i 20 >/dev/null 2>&1
-check "an unsafe charge limit is refused"         '[[ $? -ne 0 ]] && grep -qx LIMIT=80 $ROOT/etc/asimaos/battery.conf'
+check "Status answers without a password"        '[[ $S == *"zone\\\":\\\"home"* && $S == *"useLogin\\\":true"* ]]'
+call Set ssv power chargeLimit i 80 >/dev/null 2>&1
+check "the charge limit is KDE's, not this service's" '[[ $? -ne 0 && $(<$BAT/charge_control_end_threshold) == 100 && ! -e $ROOT/etc/asimaos/battery.conf ]]'
 call Set ssv display lighting s "#2F80ED:50" >/dev/null 2>&1
 check "lighting is Asima Gaming's, not this service's" '[[ $? -ne 0 && $(<$LED/multi_intensity) == "0 0 0" ]]'
 call Set ssv handheld tdp i 25 >/dev/null 2>&1

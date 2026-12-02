@@ -85,6 +85,8 @@ public:
     Q_INVOKABLE int hostMemoryGb() const;
     Q_INVOKABLE void openContainer(const QString &name);
     Q_INVOKABLE void openApp(const QString &command);
+    // virt-manager (Flathub) on the same machines as this page (see devengine.cpp).
+    Q_INVOKABLE void openVirtManager();
     Q_INVOKABLE void openUrl(const QString &url);
     // Disk use: read again; a limit in GB for an area ("nix", "vm:asha" …), 0 for none, after
     // the administrator's password.

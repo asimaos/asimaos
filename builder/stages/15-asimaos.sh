@@ -118,7 +118,7 @@ with_root_mounts chroot "${ROOT}" systemctl enable \
     asimaos-core-health.service asimaos-desktop-health.service asimaos-boot-timeout.timer \
     asimaos-snapshot.timer asimaos-backup.timer asimaos-scrub.timer asimaos-balance.timer asimaos-ssd-audit.timer \
     thermald.service var-cache.mount var-cache-apparmor.mount asimaos-keyboard-sync.path asimaos-keyboard-sync.service \
-    systemd-pstore.service asimaos-passthrough-bind.service asimaos-battery.service asimaos-battery-log.timer \
+    systemd-pstore.service asimaos-passthrough-bind.service asimaos-battery-log.timer \
     asimaos-reset-settings.service asimaos-nvidia-flatpak.service asimaos-tpm-rotation.service asimaos-face-sync.service \
     asimaos-secureboot-db.path run-asimaos-appcache.mount \
     ModemManager.service pcscd.socket asimaos-wifi-country.path asimaos-quirks.service
@@ -299,8 +299,6 @@ PY
 else
     echo "  WARNING: KDE's lock screen changed: it stays as KDE ships it, without the Asima OS mark" >&2
 fi
-# KDE's Welcome Center stays hidden: Asima OS's own set-up greets people at the first start (D59).
-rm -f "${ROOT}/etc/xdg/autostart/org.kde.plasma-welcome.desktop"
 # Baloo indexes file names only, never contents (docs/architecture.md §10).
 install -Dm0644 /dev/stdin "${ROOT}/etc/xdg/baloofilerc" <<'EOF'
 [Basic Settings]

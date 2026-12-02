@@ -6,10 +6,8 @@
 #include "sysinfo.h"
 #include "util.h"
 
-#include <QClipboard>
 #include <QDBusConnection>
 #include <QDesktopServices>
-#include <QGuiApplication>
 #include <QDBusInterface>
 #include <QDBusMessage>
 #include <QDBusVariant>
@@ -114,17 +112,13 @@ void GamingEngine::needsService(const QString &what)
 
 void GamingEngine::loadDemo()
 {
-    // A benchmark run after a driver update, against the one before it.
-    m_benchmark = item({{"running", QString()},
-                        {"now", item({{"cpu", 2140}, {"write", 2950}, {"read", 3410}, {"gpu", 6812}, {"when", tr("Today, 18:05")}})},
-                        {"before", item({{"cpu", 2120}, {"write", 2980}, {"read", 3390}, {"gpu", 6170}})}});
     const DeviceState::Demo d = DeviceState::demo(QStringLiteral("handheld"));
     m_device = d.device;
     m_battery = d.battery;
     m_thermals = d.thermals;
     m_power = d.power;
     m_gaming = item({
-        {"gamemode", true}, {"gamemodeClients", 1}, {"ntsync", true}, {"overlay", false},
+        {"gamemode", true}, {"gamemodeClients", 1}, {"ntsync", true},
         {"scheduler", "lavd"}, {"schedulerAvailable", true},
         {"hybrid", false}, {"shaderCache", 3.1e9}, {"steam", true},
     });
@@ -135,10 +129,10 @@ void GamingEngine::loadDemo()
         item({{"path", "/dev/input/event23"}, {"name", "Xbox Wireless Controller"}, {"kind", "xbox"}, {"bus", "bluetooth"},
               {"battery", 90}, {"charging", false}}),
     };
-    m_controllerOptions = item({{"desktopControls", true}, {"rumble", 80}, {"steamInput", true}});
+    m_controllerOptions = item({{"desktopControls", true}, {"rumble", 80}});
     m_handheld = item({
         {"supported", true}, {"family", "ally"}, {"preset", "balanced"}, {"tdp", 17}, {"tdpMin", 7}, {"tdpMax", 35},
-        {"fan", "auto"}, {"fanModes", QVariantList{"auto", "max"}}, {"refresh", 120}, {"refreshOptions", QVariantList{60, 120}}, {"frameLimit", 0},
+        {"fan", "auto"}, {"fanModes", QVariantList{"auto", "max"}}, {"refresh", 120}, {"refreshOptions", QVariantList{60, 120}},
         {"fsr", false}, {"desktopControls", true}, {"rotationSensor", true},
         {"controllerName", "ASUS ROG Ally X"}, {"controller", "deck"}, {"controllerDefault", "xbox-elite"},
     });
@@ -207,38 +201,7 @@ Panel builtInPanel()
     return p;
 }
 
-// MangoHud for Flatpak Steam: its configuration inside Steam's sandbox, and the MANGOHUD=1 override
-// that loads it. The frame limit needs MangoHud too; without the overlay it stays out of sight.
-QString mangoHudConf()
-{
-    return QDir::homePath() + QStringLiteral("/.var/app/com.valvesoftware.Steam/config/MangoHud/MangoHud.conf");
-}
-
-int savedFrameLimit()
-{
-    static const QRegularExpression re(QStringLiteral("^fps_limit=(\\d+)"), QRegularExpression::MultilineOption);
-    return re.match(SysInfo::readTrimmed(mangoHudConf())).captured(1).toInt();
-}
 } // namespace
-
-bool GamingEngine::applyMangoHud(bool overlay, int frameLimit)
-{
-    QDir().mkpath(QFileInfo(mangoHudConf()).absolutePath());
-    QFile f(mangoHudConf());
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
-        return false;
-    QString text = QStringLiteral("# Asima OS: Asima Gaming's overlay and frame limit for Flatpak Steam.\n");
-    if (frameLimit > 0)
-        text += QStringLiteral("fps_limit=%1\n").arg(frameLimit);
-    if (!overlay)
-        text += QStringLiteral("no_display\n");
-    f.write(text.toUtf8());
-    f.close();
-    const bool load = overlay || frameLimit > 0;
-    const QStringList args = load ? QStringList{"override", "--user", "--env=MANGOHUD=1", "com.valvesoftware.Steam"}
-                                  : QStringList{"override", "--user", "--unset-env=MANGOHUD", "com.valvesoftware.Steam"};
-    return QProcess::execute(QStringLiteral("flatpak"), args) == 0;
-}
 
 // Steam from Flathub, for everyone or only for this person (game mode needs it, D55).
 static bool steamInstalled()
@@ -264,7 +227,6 @@ void GamingEngine::loadSystem()
         : QString();
     m_gaming = item({{"gamemode", gamemode.isValid()}, {"gamemodeClients", clients},
                      {"ntsync", QFileInfo::exists(QStringLiteral("/dev/ntsync"))},
-                     {"overlay", overrides.contains(QLatin1String("MANGOHUD=1")) && !SysInfo::readTrimmed(mangoHudConf()).contains(QLatin1String("no_display"))},
                      {"scheduler", scxState == QLatin1String("enabled") ? scxOps.section(QLatin1Char('_'), 0, 0) : QStringLiteral("default")},
                      {"schedulerAvailable", Util::has(QStringLiteral("scx_lavd")) || Util::has(QStringLiteral("scx_bpfland"))},
                      {"hybrid", switcheroo.isValid() && switcheroo.property("HasDualGpu").toBool()},
@@ -274,13 +236,13 @@ void GamingEngine::loadSystem()
     QProcess unit;
     unit.start(QStringLiteral("systemctl"), {QStringLiteral("--user"), QStringLiteral("is-enabled"), QStringLiteral("asimaos-controller-mouse.service")});
     const bool desktopControls = unit.waitForFinished(3000) && unit.readAllStandardOutput().trimmed() == "enabled";
-    m_controllerOptions = item({{"desktopControls", desktopControls}, {"rumble", 80}, {"steamInput", true}});
+    m_controllerOptions = item({{"desktopControls", desktopControls}, {"rumble", 80}});
     const bool handheld = m_device.value("type").toString() == QLatin1String("handheld");
     const Panel panel = builtInPanel();
     m_handheld = item({{"supported", handheld}, {"family", m_device.value("handheldFamily")}, {"preset", QString()}, {"tdp", 15},
                        {"tdpMin", 5}, {"tdpMax", 30}, {"fan", "auto"}, {"fanModes", QVariantList{}},
                        {"refresh", panel.current}, {"refreshOptions", panel.rates},
-                       {"frameLimit", savedFrameLimit()}, {"fsr", overrides.contains(QLatin1String("WINE_FULLSCREEN_FSR=1"))},
+                       {"fsr", overrides.contains(QLatin1String("WINE_FULLSCREEN_FSR=1"))},
                        {"desktopControls", desktopControls}, {"controllerName", QString()},
                        {"rotationSensor", !QDir(QStringLiteral("/sys/bus/iio/devices")).entryList({QStringLiteral("iio:device*")}, QDir::AllEntries | QDir::System).isEmpty()}});
 
@@ -330,16 +292,7 @@ void GamingEngine::set(const QString &area, const QString &key, const QVariant &
         return;
 
     if (!m_demo) {
-        if ((area == QLatin1String("gaming") && key == QLatin1String("overlay")) || key == QLatin1String("frameLimit")) {
-            // Performance overlay and frame limit for Flatpak Steam: MangoHud through a per-user
-            // Flatpak override and its configuration in Steam's sandbox, no root needed.
-            const bool overlay = key == QLatin1String("overlay") ? value.toBool() : m_gaming.value("overlay").toBool();
-            const int limit = key == QLatin1String("frameLimit") ? value.toInt() : m_handheld.value("frameLimit").toInt();
-            if (!applyMangoHud(overlay, limit)) {
-                emit toast(tr("Couldn't change MangoHud's settings for Steam."), QStringLiteral("error"));
-                return;
-            }
-        } else if (key == QLatin1String("fsr")) {
+        if (key == QLatin1String("fsr")) {
             // AMD FSR 1 for Proton games that run below the screen's resolution in full screen.
             const QStringList args = value.toBool()
                 ? QStringList{"override", "--user", "--env=WINE_FULLSCREEN_FSR=1", "com.valvesoftware.Steam"}
@@ -471,9 +424,9 @@ void GamingEngine::readLibrary()
     thread->start();
 }
 
-void GamingEngine::setGameProfile(const QString &id, const QString &name, const QString &power, const QString &scheduler, int fps)
+void GamingEngine::setGameProfile(const QString &id, const QString &name, const QString &power, const QString &scheduler)
 {
-    if (!m_demo && !GameLibrary::saveProfile(id, name, power, scheduler, fps))
+    if (!m_demo && !GameLibrary::saveProfile(id, name, power, scheduler))
         return emit toast(tr("The profile couldn't be saved."), QStringLiteral("warn"));
     // The watcher starts with the first profile (its unit waits for one).
     if (!m_demo)
@@ -482,24 +435,12 @@ void GamingEngine::setGameProfile(const QString &id, const QString &name, const 
     for (QVariant &g : games) {
         QVariantMap m = g.toMap();
         if (m.value("id").toString() == id)
-            m.insert("profile", (power.isEmpty() && scheduler.isEmpty() && fps <= 0)
-                                    ? QVariantMap() : QVariantMap{{"power", power}, {"scheduler", scheduler}, {"fps", fps}});
+            m.insert("profile", (power.isEmpty() && scheduler.isEmpty()) ? QVariantMap() : QVariantMap{{"power", power}, {"scheduler", scheduler}});
         g = m;
     }
     m_library.insert("games", games);
     emit libraryChanged();
     emit toast(tr("Saved. It applies from the next time %1 starts.").arg(name), QStringLiteral("ok"));
-}
-
-QString GamingEngine::launchOptions(int fps) const
-{
-    return GameLibrary::launchOptions(fps);
-}
-
-void GamingEngine::copyText(const QString &text)
-{
-    QGuiApplication::clipboard()->setText(text);
-    emit toast(tr("Copied. In Steam: the game's ⚙ → Properties → Launch options, then paste."), QStringLiteral("ok"));
 }
 
 void GamingEngine::openSteam(const QString &url)

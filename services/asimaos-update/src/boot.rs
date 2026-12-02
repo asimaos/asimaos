@@ -2,15 +2,20 @@
 //!
 //! UKIs live in `EFI/Asima/asimaos_<version>.efi` (not `EFI/Linux`, so systemd-boot does not list
 //! them a second time on its own). The menu is made of Boot Loader Specification type #1 entries
-//! that point at them, so their titles can say what they are, and the current version is always
-//! on top:
+//! that point at them, so their titles can say what they are. Their order is the person's (Asima
+//! Maintenance, 2026-12-02): Current, Backup and Asima Rescue, in any order, kept in `loader.conf`
+//! ([`order`]); without a choice, as below. The entry on top starts by itself:
 //!
 //! ```text
 //! loader/entries/asimaos-current[+L-D].conf  "Asima OS 2026.11.18.1 (current)"        sort-key asimaos-1
 //! loader/entries/asimaos-backup[+L-D].conf   "Asima OS 2026.11.16.2 (backup)"         sort-key asimaos-2
-//! loader/entries/asimaos-rescue.conf         "Asima Rescue"                           sort-key asimaos-8
+//! loader/entries/asimaos-rescue.conf         "Asima Rescue"                           sort-key asimaos-3
 //! loader/entries/asimaos-failed.conf         "Asima OS 2026.11.20.1 (failed update)"  sort-key asimaos-9
 //! ```
+//!
+//! A new version on trial goes first (`sort-key asimaos-0`), whatever the order, so it gets its
+//! tries; after its first good start the person's order comes back ([`apply_order`], called by
+//! asimaos-finish-update.service).
 //!
 //! The version number is written the way the Asima OS apps show it (`IMAGE_VERSION`), never
 //! "alpha" or "beta".
@@ -18,8 +23,8 @@
 //! `+L-D` is systemd's boot counter (L tries left, D done) for a version on trial (five tries since
 //! Stable 1.12, D58); `systemd-bless-boot` removes it after a good start. `loader.conf` says
 //! `default asimaos-*`, and systemd-boot sorts entries without tries left to the end of the menu: a
-//! new version that keeps failing falls back to the backup by itself (and to Rescue if there is no
-//! backup). The menu is never reordered for it (D58): after a good start of the backup,
+//! new version that keeps failing falls back to the next entry by itself (the backup, unless the
+//! person put Rescue above it). The menu is never reordered for it (D58): after a good start of the backup,
 //! [`mark_unfinished`] only retitles the version that didn't finish starting, and the person
 //! chooses in Asima Maintenance: "Try it again" ([`make_current`] on it: a fresh trial) or "Keep
 //! this one" ([`make_current`] on the backup: it becomes current, the other "failed update").
@@ -64,11 +69,11 @@ impl Role {
     fn unfinished_title(version: &str) -> String {
         format!("Asima OS {version} (didn't finish starting)")
     }
-    fn sort_key(self) -> &'static str {
+    fn place(self) -> Option<Place> {
         match self {
-            Role::Current => "asimaos-1",
-            Role::Backup => "asimaos-2",
-            Role::Failed => "asimaos-9",
+            Role::Current => Some(Place::Current),
+            Role::Backup => Some(Place::Backup),
+            Role::Failed => None,
         }
     }
     fn parse(s: &str) -> Option<Role> {
@@ -78,6 +83,64 @@ impl Role {
             "failed" => Some(Role::Failed),
             _ => None,
         }
+    }
+}
+
+/// The start menu's entries the person can order in Asima Maintenance (2026-12-02): Asima OS's own,
+/// never another system's.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Place {
+    Current,
+    Backup,
+    Rescue,
+}
+
+impl Place {
+    pub fn name(self) -> &'static str {
+        match self {
+            Place::Current => "current",
+            Place::Backup => "backup",
+            Place::Rescue => "rescue",
+        }
+    }
+    pub fn parse(s: &str) -> Option<Place> {
+        match s {
+            "current" => Some(Place::Current),
+            "backup" => Some(Place::Backup),
+            "rescue" => Some(Place::Rescue),
+            _ => None,
+        }
+    }
+}
+
+/// The order without a choice: the current version, its backup, Asima Rescue.
+pub const DEFAULT_ORDER: [Place; 3] = [Place::Current, Place::Backup, Place::Rescue];
+
+/// "current backup rescue" in any order, each once.
+pub fn parse_order(s: &str) -> Option<[Place; 3]> {
+    let v: Vec<Place> = s.split_whitespace().map(Place::parse).collect::<Option<_>>()?;
+    let order: [Place; 3] = v.try_into().ok()?;
+    DEFAULT_ORDER.iter().all(|p| order.contains(p)).then_some(order)
+}
+
+/// The mark of the person's order in `loader.conf`.
+const ORDER_MARK: &str = "# Order (chosen in Asima Maintenance):";
+
+/// The person's order of the start menu (Asima Maintenance), or [`DEFAULT_ORDER`].
+pub fn order(esp: &Path) -> [Place; 3] {
+    fs::read_to_string(esp.join("loader/loader.conf"))
+        .ok()
+        .and_then(|t| t.lines().find_map(|l| l.strip_prefix(ORDER_MARK).and_then(parse_order)))
+        .unwrap_or(DEFAULT_ORDER)
+}
+
+/// An entry's sort key: a current version on trial first (it gets its tries), then the person's
+/// order, a failed update last.
+fn sort_key(order: &[Place; 3], place: Option<Place>, tries: Option<(u32, u32)>) -> String {
+    match place {
+        Some(Place::Current) if matches!(tries, Some((left, _)) if left > 0) => "asimaos-0".into(),
+        Some(p) => format!("asimaos-{}", order.iter().position(|o| *o == p).unwrap_or(2) + 1),
+        None => "asimaos-9".into(),
     }
 }
 
@@ -174,23 +237,30 @@ pub fn write_entry(esp: &Path, role: Role, version: &str, tries: Option<(u32, u3
         None => format!("asimaos-{}.conf", role.name()),
     };
     let path = dir.join(&name);
-    write_text(&path, &role.title(version), version, role)?;
+    let key = sort_key(&order(esp), role.place(), tries);
+    write_text(&path, &role.title(version), version, &key)?;
     Ok(path)
 }
 
-/// The entry's text, written whole (a temporary file, then renamed over `path`).
-fn write_text(path: &Path, title: &str, version: &str, role: Role) -> Result<()> {
+/// The entry's text, written whole.
+fn write_text(path: &Path, title: &str, version: &str, key: &str) -> Result<()> {
+    write_whole(
+        path,
+        &format!(
+            "# Asima OS start menu entry, kept up to date by Asima OS.\n\
+             title    {title}\nversion  {version}\nsort-key {key}\nuki      /{UKI_DIR}/{}\n",
+            uki_name(version)
+        ),
+    )
+}
+
+/// A temporary file, then renamed over `path`: a power cut leaves the old text or the new one.
+fn write_whole(path: &Path, text: &str) -> Result<()> {
     let dir = path.parent().context("an entry without a folder")?;
     let name = path.file_name().context("an entry without a name")?.to_string_lossy();
     let tmp = dir.join(format!(".{name}.tmp"));
     let mut f = File::create(&tmp).with_context(|| format!("can't write {}", tmp.display()))?;
-    write!(
-        f,
-        "# Asima OS start menu entry, kept up to date by Asima OS.\n\
-         title    {title}\nversion  {version}\nsort-key {}\nuki      /{UKI_DIR}/{}\n",
-        role.sort_key(),
-        uki_name(version)
-    )?;
+    f.write_all(text.as_bytes())?;
     f.sync_all()?;
     fs::rename(&tmp, path)?;
     sync_dir(dir);
@@ -296,7 +366,7 @@ pub fn mark_unfinished(esp: &Path, running: &str) -> Result<Option<String>> {
     {
         return Ok(None);
     }
-    write_text(&e.file, &title, &e.version, e.role)?;
+    write_text(&e.file, &title, &e.version, &sort_key(&order(esp), e.role.place(), e.tries))?;
     Ok(Some(e.version))
 }
 
@@ -308,17 +378,46 @@ pub fn remove(esp: &Path, version: &str) -> Result<()> {
     Ok(())
 }
 
+fn rescue_text(order: &[Place; 3]) -> String {
+    format!(
+        "# Asima OS start menu entry.\ntitle    Asima Rescue\nsort-key {}\nuki      /{UKI_DIR}/{RESCUE_UKI}\n",
+        sort_key(order, Some(Place::Rescue), None)
+    )
+}
+
 /// The Rescue entry exists exactly when its image does.
 pub fn sync_rescue(esp: &Path) -> Result<()> {
     let dir = esp.join(ENTRIES_DIR);
     let path = dir.join("asimaos-rescue.conf");
     if esp.join(UKI_DIR).join(RESCUE_UKI).is_file() {
         fs::create_dir_all(&dir)?;
-        fs::write(&path, format!("# Asima OS start menu entry.\ntitle    Asima Rescue\nsort-key asimaos-8\nuki      /{UKI_DIR}/{RESCUE_UKI}\n"))?;
+        let want = rescue_text(&order(esp));
+        if fs::read_to_string(&path).ok().as_deref() != Some(want.as_str()) {
+            write_whole(&path, &want)?;
+        }
     } else if path.exists() {
         fs::remove_file(&path)?;
     }
     Ok(())
+}
+
+/// Gives every Asima OS entry the sort key of the person's order (a current version still on
+/// trial stays first). Called after a good start and when the person changes the order; an entry
+/// already right isn't written again.
+pub fn apply_order(esp: &Path) -> Result<()> {
+    let order = order(esp);
+    for e in entries(esp) {
+        let want = format!("sort-key {}", sort_key(&order, e.role.place(), e.tries));
+        let text = fs::read_to_string(&e.file)?;
+        if text.lines().any(|l| l == want) {
+            continue;
+        }
+        let mut lines: Vec<String> = text.lines().filter(|l| !l.starts_with("sort-key")).map(str::to_string).collect();
+        let at = lines.iter().position(|l| l.starts_with("uki")).unwrap_or(lines.len());
+        lines.insert(at, want);
+        write_whole(&e.file, &(lines.join("\n") + "\n"))?;
+    }
+    sync_rescue(esp)
 }
 
 /// The mark of a start menu the person chose to see at every start (Asima Maintenance).
@@ -331,21 +430,27 @@ pub fn menu_shown(esp: &Path) -> bool {
 
 /// The `loader.conf` every Asima OS ESP gets. The menu stays hidden unless a key is held at start
 /// (Stable 1.12: systemd-boot's `menu-hidden`; Rescue is one key away), or shows for three seconds
-/// when the person chose so.
-pub fn loader_conf(shown: bool) -> String {
+/// when the person chose so. The person's order is noted only when it isn't the default, so a
+/// fresh installation's file (the installer and asimaos-reset write the same text) stays as it is.
+pub fn loader_conf(shown: bool, order: &[Place; 3]) -> String {
+    let chosen = if *order == DEFAULT_ORDER {
+        String::new()
+    } else {
+        format!("{ORDER_MARK} {}\n", order.map(Place::name).join(" "))
+    };
     format!(
-        "# Asima OS: the current version on top starts by itself; a version that keeps failing\n\
-         # falls back to the backup (entries without tries left sort last).\n{}\n\
+        "# Asima OS: the entry on top starts by itself; a version that keeps failing falls back to\n\
+         # the next one (entries without tries left sort last).\n{}\n{chosen}\
          default asimaos-*\ntimeout {}\neditor no\nconsole-mode keep\n",
         if shown { MENU_SHOWN } else { "# Hold a key (Space) while the computer starts to see the start menu." },
         if shown { "3" } else { "menu-hidden" }
     )
 }
 
-/// Writes `loader.conf` for the person's choice, when it differs.
-pub fn write_loader_conf(esp: &Path, shown: bool) -> Result<()> {
+/// Writes `loader.conf` for the person's choices, when it differs.
+pub fn write_loader_conf(esp: &Path, shown: bool, order: &[Place; 3]) -> Result<()> {
     let path = esp.join("loader/loader.conf");
-    let want = loader_conf(shown);
+    let want = loader_conf(shown, order);
     if fs::read_to_string(&path).ok().as_deref() != Some(want.as_str()) {
         // A power cut leaves the old file or the new one, never half of one.
         let tmp = path.with_extension("conf.new");
@@ -464,6 +569,62 @@ mod tests {
             roles(&d),
             [("current".into(), "2026.03.01.1".into(), false), ("backup".into(), "2026.01.01.1".into(), true)]
         );
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn the_persons_order() {
+        let d = esp("order");
+        fs::create_dir_all(d.join("loader")).unwrap();
+        fs::write(d.join(UKI_DIR).join(RESCUE_UKI), "r").unwrap();
+        let key = |name: &str| {
+            let f = fs::read_dir(d.join(ENTRIES_DIR))
+                .unwrap()
+                .flatten()
+                .find(|e| e.file_name().to_string_lossy().starts_with(name))
+                .unwrap();
+            let text = fs::read_to_string(f.path()).unwrap();
+            text.lines().find_map(|l| l.strip_prefix("sort-key ")).unwrap().to_string()
+        };
+        assert_eq!(order(&d), DEFAULT_ORDER, "no loader.conf: the default");
+        assert_eq!(parse_order("rescue current"), None);
+        assert_eq!(parse_order("rescue current current"), None);
+        assert_eq!(parse_order("backup rescue current"), Some([Place::Backup, Place::Rescue, Place::Current]));
+        uki(&d, "2026.01.01.1");
+        promote(&d, "2026.01.01.1").unwrap();
+        sync_rescue(&d).unwrap();
+        assert_eq!((key("asimaos-current"), key("asimaos-rescue")), ("asimaos-0".into(), "asimaos-3".into()));
+        bless(&d, Role::Current);
+        uki(&d, "2026.02.01.1");
+        promote(&d, "2026.02.01.1").unwrap();
+        bless(&d, Role::Current);
+        // Rescue on top, then the backup: written to loader.conf, the entries follow.
+        let mine = [Place::Rescue, Place::Backup, Place::Current];
+        write_loader_conf(&d, false, &mine).unwrap();
+        assert_eq!(order(&d), mine);
+        assert!(!menu_shown(&d));
+        apply_order(&d).unwrap();
+        assert_eq!(
+            (key("asimaos-rescue"), key("asimaos-backup"), key("asimaos-current")),
+            ("asimaos-1".into(), "asimaos-2".into(), "asimaos-3".into())
+        );
+        let text = fs::read_to_string(find(&d, Role::Current).unwrap().file).unwrap();
+        assert!(text.contains("title    Asima OS 2026.02.01.1 (current)") && text.ends_with(".efi\n"));
+        // Showing the menu keeps the order, and the order keeps the menu shown.
+        write_loader_conf(&d, true, &order(&d)).unwrap();
+        assert_eq!((menu_shown(&d), order(&d)), (true, mine));
+        // An update: the new version is tried first; after its good start the order is back.
+        uki(&d, "2026.03.01.1");
+        promote(&d, "2026.03.01.1").unwrap();
+        assert_eq!(key("asimaos-current"), "asimaos-0");
+        assert_eq!(key("asimaos-backup"), "asimaos-2");
+        bless(&d, Role::Current);
+        apply_order(&d).unwrap();
+        assert_eq!((key("asimaos-current"), key("asimaos-rescue")), ("asimaos-3".into(), "asimaos-1".into()));
+        // Back to the default: loader.conf as a fresh installation writes it.
+        write_loader_conf(&d, false, &DEFAULT_ORDER).unwrap();
+        assert_eq!(fs::read_to_string(d.join("loader/loader.conf")).unwrap(), loader_conf(false, &DEFAULT_ORDER));
+        assert!(!loader_conf(false, &DEFAULT_ORDER).contains(ORDER_MARK));
         let _ = fs::remove_dir_all(d);
     }
 

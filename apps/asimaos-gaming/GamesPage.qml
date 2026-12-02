@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import Asima.Ui
 
 // The games on this computer (Stable 1.12): how much each takes and on which disk, and each Steam
-// game's own profile (power mode and scheduler while it runs, a frame limit for its launch options).
+// game's own profile (power mode and scheduler while it runs).
 DPage {
     id: page
     title: qsTr("Games")
@@ -16,21 +16,19 @@ DPage {
     property string editing: ""
     property string power: ""
     property string scheduler: ""
-    property int fps: 0
 
     function storeName(store) { return store === "epic" ? qsTr("Epic") : store === "gog" ? qsTr("GOG") : qsTr("Steam") }
     function powerName(p) { return p === "performance" ? qsTr("Performance") : p === "power-saver" ? qsTr("Power saver") : p === "balanced" ? qsTr("Balanced") : "" }
     function schedulerName(s) { return s === "lavd" ? qsTr("Gaming scheduler") : s === "bpfland" ? qsTr("Desktop scheduler") : s === "default" ? qsTr("Standard scheduler") : "" }
     function summary(p) {
-        if (!p || (!p.power && !p.scheduler && !(p.fps > 0)))
+        if (!p || (!p.power && !p.scheduler))
             return ""
-        return [powerName(p.power), schedulerName(p.scheduler), p.fps > 0 ? qsTr("%1 FPS").arg(p.fps) : ""].filter(s => !!s).join(" · ")
+        return [powerName(p.power), schedulerName(p.scheduler)].filter(s => !!s).join(" · ")
     }
     function edit(game) {
         const p = game.profile || {}
         power = p.power || ""
         scheduler = p.scheduler || ""
-        fps = p.fps || 0
         editing = editing === game.id ? "" : game.id
     }
 
@@ -139,52 +137,13 @@ DPage {
                         current: page.scheduler
                         onPicked: id => page.scheduler = id
                     }
-                    UiText { text: qsTr("Frame limit (games through Proton)"); variant: "small"; tone: "muted" }
-                    ChoiceChips {
-                        Layout.fillWidth: true
-                        options: [{ id: 0, title: qsTr("None") }, { id: 30, title: "30" }, { id: 40, title: "40" },
-                                  { id: 60, title: "60" }, { id: 90, title: "90" }, { id: 120, title: "120" }]
-                        current: page.fps
-                        onPicked: id => page.fps = id
-                    }
-                    RowLayout {
-                        visible: page.fps > 0
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Rectangle {
-                            Layout.fillWidth: true
-                            implicitHeight: launch.implicitHeight + 16
-                            radius: Theme.radiusS
-                            color: Theme.surfaceAlt
-                            border.width: 1
-                            border.color: Theme.border
-                            UiText {
-                                id: launch
-                                anchors.fill: parent
-                                anchors.margins: 8
-                                text: Backend.launchOptions(page.fps)
-                                font.family: "monospace"
-                                variant: "small"
-                                elide: Text.ElideRight
-                            }
-                        }
-                        DButton { text: qsTr("Copy"); variant: "secondary"; iconName: "edit-copy"; onClicked: Backend.copyText(Backend.launchOptions(page.fps)) }
-                    }
-                    UiText {
-                        visible: page.fps > 0
-                        Layout.fillWidth: true
-                        text: qsTr("Steam sets a frame limit through the game's launch options: copy this line into them.")
-                        variant: "small"
-                        tone: "subtle"
-                        wrapMode: Text.WordWrap
-                    }
                     RowLayout {
                         spacing: 10
                         DButton {
                             text: qsTr("Save profile")
                             variant: "primary"
                             onClicked: {
-                                Backend.setGameProfile(game.modelData.id, game.modelData.name, page.power, page.scheduler, page.fps)
+                                Backend.setGameProfile(game.modelData.id, game.modelData.name, page.power, page.scheduler)
                                 page.editing = ""
                             }
                         }

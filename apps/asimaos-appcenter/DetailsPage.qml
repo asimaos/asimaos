@@ -12,6 +12,8 @@ DPage {
     readonly property var d: Backend.details
     readonly property var app: d.item || ({})
     readonly property var win: B.ApplicationWindow.window
+    // "install" or "remove" while that waits in the queue or runs.
+    readonly property string pendingAction: Backend.pending[(app.kind || "") + ":" + (app.id || "")] || ""
     readonly property bool remoteIcon: /^(https?|file):/.test(d.icon || "")
     title: d.name || ""
     subtitle: d.summary || ""
@@ -20,9 +22,9 @@ DPage {
         DButton { text: qsTr("Back"); variant: "ghost"; iconName: "go-previous"; onClicked: Backend.closeDetails() },
         DButton {
             visible: !page.app.installed && !page.app.needsDev
-            text: qsTr("Install")
+            text: page.pendingAction === "install" ? qsTr("Installing…") : qsTr("Install")
             variant: "primary"
-            enabled: !page.app.missing
+            enabled: !page.app.missing && page.pendingAction === ""
             onClicked: Backend.install(page.app)
         },
         DButton {
@@ -33,8 +35,9 @@ DPage {
         },
         DButton {
             visible: !!page.app.installed
-            text: qsTr("Remove")
+            text: page.pendingAction === "remove" ? qsTr("Removing…") : qsTr("Remove")
             variant: "ghost"
+            enabled: page.pendingAction === ""
             onClicked: page.win.confirm({
                 title: qsTr("Remove %1?").arg(page.d.name),
                 text: qsTr("It is uninstalled; your own files stay."),

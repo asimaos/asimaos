@@ -2,7 +2,6 @@
 #include "util.h"
 
 #include <QDir>
-#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
@@ -67,19 +66,6 @@ QStringList steamRoots()
     return roots;
 }
 
-QString controllerName(const QString &file)
-{
-    static const QList<QPair<const char *, const char *>> names{
-        {"neptune", QT_TRANSLATE_NOOP("QObject", "Steam Deck")}, {"ps5", "DualSense"}, {"ps4", "DualShock 4"},
-        {"xboxelite", QT_TRANSLATE_NOOP("QObject", "Xbox Elite")}, {"xboxone", "Xbox"}, {"xbox360", "Xbox 360"},
-        {"switch_pro", QT_TRANSLATE_NOOP("QObject", "Switch Pro")}, {"steamcontroller", QT_TRANSLATE_NOOP("QObject", "Steam Controller")},
-    };
-    for (const auto &[key, name] : names)
-        if (file.contains(QLatin1String(key)))
-            return QObject::tr(name);
-    return QObject::tr("Other controllers");
-}
-
 QVariantMap profile(const QString &id)
 {
     QVariantMap p;
@@ -89,8 +75,6 @@ QVariantMap profile(const QString &id)
             p.insert("power", value);
         else if (key == QLatin1String("SCHEDULER"))
             p.insert("scheduler", value);
-        else if (key == QLatin1String("FPS"))
-            p.insert("fps", value.toInt());
     }
     return p;
 }
@@ -123,26 +107,11 @@ QVariantMap read()
         libraries.insert(path, lib);
     };
 
-    // Your own Steam Input layouts, by game: Steam Controller Configs/ACCOUNT/config/APPID/*.vdf.
-    QHash<QString, QStringList> layouts;
-    const QStringList roots = steamRoots();
-    for (const QString &root : roots) {
-        QDirIterator it(root + QStringLiteral("/steamapps/common/Steam Controller Configs"), {QStringLiteral("controller_*.vdf")},
-                        QDir::Files, QDirIterator::Subdirectories);
-        while (it.hasNext()) {
-            const QFileInfo f(it.next());
-            const QString app = f.dir().dirName();
-            const QString name = controllerName(f.fileName());
-            if (!layouts[app].contains(name))
-                layouts[app] << name;
-        }
-    }
-
     // Steam: every library in libraryfolders.vdf, every game's manifest in it.
     static const QRegularExpression libPath(QStringLiteral("\"path\"\\s+\"([^\"]+)\""));
     static const QRegularExpression tool(QStringLiteral("^(Proton|Steam Linux Runtime|Steamworks Common|SteamVR)"));
     QSet<QString> seenApps;
-    for (const QString &root : roots) {
+    for (const QString &root : steamRoots()) {
         QStringList libs{root};
         for (auto it = libPath.globalMatch(readText(root + QStringLiteral("/steamapps/libraryfolders.vdf"))); it.hasNext();)
             libs << it.next().captured(1).replace(QStringLiteral("\\\\"), QStringLiteral("\\"));
@@ -159,8 +128,7 @@ QVariantMap read()
                 const double bytes = m.value(QStringLiteral("SizeOnDisk")).toDouble();
                 addToLibrary(QFileInfo(lib).canonicalFilePath(), QStringLiteral("steam"), bytes);
                 games << item({{"id", id}, {"name", name}, {"store", "steam"}, {"kind", tool.match(name).hasMatch() ? "tool" : "game"},
-                               {"size", bytes}, {"library", QFileInfo(lib).canonicalFilePath()}, {"profile", profile(id)},
-                               {"layouts", layouts.value(id)}});
+                               {"size", bytes}, {"library", QFileInfo(lib).canonicalFilePath()}, {"profile", profile(id)}});
             }
         }
     }
@@ -200,45 +168,39 @@ QVariantMap read()
     return item({{"games", games}, {"libraries", libs}});
 }
 
-bool saveProfile(const QString &id, const QString &name, const QString &power, const QString &scheduler, int fps)
+bool saveProfile(const QString &id, const QString &name, const QString &power, const QString &scheduler)
 {
     static const QRegularExpression safe(QStringLiteral("^[0-9]+$"));
     if (!safe.match(id).hasMatch())
         return false;
     const QString path = profileDir() + QLatin1Char('/') + id + QStringLiteral(".conf");
-    if (power.isEmpty() && scheduler.isEmpty() && fps <= 0)
+    if (power.isEmpty() && scheduler.isEmpty())
         return QFile::remove(path) || !QFileInfo::exists(path);
     QDir().mkpath(profileDir());
     QFile f(path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
         return false;
     f.write(QStringLiteral("# Asima Gaming: this game's profile, applied while it runs (asimaos-game-profiles).\n"
-                           "NAME=%1\nPOWER=%2\nSCHEDULER=%3\nFPS=%4\n")
+                           "NAME=%1\nPOWER=%2\nSCHEDULER=%3\n")
                 .arg(QString(name).remove(QLatin1Char('\n')), power, scheduler)
-                .arg(qMax(0, fps))
                 .toUtf8());
     return true;
 }
 
-QString launchOptions(int fps)
-{
-    return fps > 0 ? QStringLiteral("DXVK_FRAME_RATE=%1 VKD3D_FRAME_RATE=%1 %command%").arg(fps) : QString();
-}
-
 QVariantMap demo()
 {
-    auto game = [](const char *id, const char *name, double gb, const char *lib, const QVariantMap &profile, const QStringList &layouts) {
+    auto game = [](const char *id, const char *name, double gb, const char *lib, const QVariantMap &profile) {
         return item({{"id", id}, {"name", name}, {"store", "steam"}, {"kind", "game"}, {"size", gb * 1e9}, {"library", lib},
-                     {"profile", profile}, {"layouts", layouts}});
+                     {"profile", profile}});
     };
     const char *home = "/home/asha/.var/app/com.valvesoftware.Steam/.local/share/Steam";
     const char *games = "/run/media/asha/Games/SteamLibrary";
     return item({
         {"games", QVariantList{
-            game("1091500", "Cyberpunk 2077", 71.3, games, item({{"power", "performance"}, {"scheduler", "lavd"}, {"fps", 60}}), {"DualSense"}),
-            game("1245620", "ELDEN RING", 49.6, games, item({{"power", "performance"}, {"scheduler", ""}, {"fps", 0}}), {"DualSense", "Xbox"}),
-            game("1086940", "Baldur's Gate 3", 128.2, home, {}, {}),
-            game("413150", "Stardew Valley", 0.6, home, item({{"power", "power-saver"}, {"scheduler", ""}, {"fps", 30}}), {}),
+            game("1091500", "Cyberpunk 2077", 71.3, games, item({{"power", "performance"}, {"scheduler", "lavd"}})),
+            game("1245620", "ELDEN RING", 49.6, games, item({{"power", "performance"}, {"scheduler", ""}})),
+            game("1086940", "Baldur's Gate 3", 128.2, home, {}),
+            game("413150", "Stardew Valley", 0.6, home, item({{"power", "power-saver"}, {"scheduler", ""}})),
             item({{"id", "Fortnite"}, {"name", "Fortnite"}, {"store", "epic"}, {"kind", "game"}, {"size", 33.4e9}, {"library", "/home/asha/Games/Heroic"}}),
             item({{"id", "1493710"}, {"name", "Proton Experimental"}, {"store", "steam"}, {"kind", "tool"}, {"size", 1.2e9}, {"library", home}}),
         }},

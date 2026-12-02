@@ -200,6 +200,21 @@ void DevEngine::freeUpSpace()
     p->start(QStringLiteral("podman"), {QStringLiteral("image"), QStringLiteral("prune"), QStringLiteral("--all"), QStringLiteral("--force")});
 }
 
+// virt-manager from Flathub and this page on one list of virtual machines: the person's own VM
+// service (qemu:///session) is started on this system first (virsh starts it), and virt-manager is
+// told not to start a private one inside its sandbox (LIBVIRT_AUTOSTART=0), which would keep a
+// separate list (the owner, 2 December: "KVM and Asima Dev not synchronized").
+void DevEngine::openVirtManager()
+{
+    if (m_demo)
+        return emit toast(tr("Opens Virtual Machine Manager."), QStringLiteral("info"));
+    if (Util::has(QStringLiteral("virsh")))
+        Util::run(QStringLiteral("virsh"), {QStringLiteral("-c"), QStringLiteral("qemu:///session"), QStringLiteral("uri")});
+    if (!QProcess::startDetached(QStringLiteral("flatpak"), {QStringLiteral("run"), QStringLiteral("--env=LIBVIRT_AUTOSTART=0"),
+                                                               QStringLiteral("org.virt_manager.virt-manager"), QStringLiteral("--connect"), QStringLiteral("qemu:///session")}))
+        emit toast(tr("Virtual Machine Manager isn't installed: get it from Asima App Center (Flathub)."), QStringLiteral("info"));
+}
+
 void DevEngine::openApp(const QString &command)
 {
     const QStringList parts = QProcess::splitCommand(command);

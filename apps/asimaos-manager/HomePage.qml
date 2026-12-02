@@ -109,10 +109,9 @@ DPage {
     }
 
     // ── Quick settings ───────────────────────────────────────────────────────
-    // Four tiles everywhere, plus battery care and the keyboard light where they exist: one row of
-    // four or five, or two rows of three, so the grid never ends in a gap.
+    // Four tiles everywhere, plus the keyboard light where there is one: one row of four or five.
     readonly property bool kbdTile: !page.win.handheld && !!Backend.display.kbdAvailable
-    readonly property int tileCount: 4 + (page.bat.present ? 1 : 0) + (kbdTile ? 1 : 0)
+    readonly property int tileCount: 4 + (kbdTile ? 1 : 0)
     readonly property string signIn: [Face.faces.length > 0 ? qsTr("Face") : "",
                                       Fingerprint.enrolled.length > 0 ? qsTr("%n finger(s)", "", Fingerprint.enrolled.length) : ""]
                                      .filter(s => !!s).join(" + ")
@@ -120,7 +119,7 @@ DPage {
     UiText { text: qsTr("Quick settings"); variant: "overline"; tone: "subtle"; Layout.topMargin: 4 }
     GridLayout {
         Layout.fillWidth: true
-        columns: page.contentWidth > 960 ? (page.tileCount === 6 ? 3 : page.tileCount) : 2
+        columns: page.contentWidth > 960 ? page.tileCount : 2
         columnSpacing: 14
         rowSpacing: 14
 
@@ -139,15 +138,6 @@ DPage {
             value: qsTr("%1 mode").arg(page.zoneTitles[Backend.shield.zone] || "")
             on: true
             onClicked: page.win.navigate("shield")
-        }
-        QuickToggle {
-            Layout.fillWidth: true
-            iconName: "battery-080"
-            title: qsTr("Battery care")
-            value: Backend.battery.limitEnabled ? qsTr("Charge to %1 %").arg(Backend.battery.chargeLimit) : qsTr("Charge to 100 %")
-            on: !!Backend.battery.limitEnabled
-            visible: !!Backend.battery.present
-            onClicked: Backend.set("power", "limitEnabled", !Backend.battery.limitEnabled)
         }
         QuickToggle {
             Layout.fillWidth: true
@@ -260,7 +250,7 @@ DPage {
         title: qsTr("Asima Hub")
         subtitle: Backend.hubInstalled
                   ? qsTr("News, the newest versions of Asima OS, the guides and problem reports.")
-                  : qsTr("The online app: news, the newest versions of Asima OS, the guides and problem reports. It isn't part of the system, so you get it once, here.")
+                  : qsTr("The online app: news, the newest versions of Asima OS, the guides and problem reports. It isn't part of the system: Asima App Center installs it once.")
         icon: "applications-internet"
         tone: "info"
         actions: [ DButton {

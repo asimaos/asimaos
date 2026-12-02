@@ -1,15 +1,11 @@
 #include "managerengine.h"
-#include "batterycare.h"
-#include "devicereadings.h"
 #include "devicestate.h"
 #include "powerprofiles.h"
-#include "processuse.h"
 #include "serviceclient.h"
 #include "sysinfo.h"
 #include "util.h"
 
 #include <QClipboard>
-#include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusMessage>
@@ -45,9 +41,6 @@ ManagerEngine::ManagerEngine(bool demo, QObject *parent)
         return;
     }
     loadSystem();
-    // Battery care works through KDE's helper, with or without Asima Manager's service.
-    m_care = new BatteryCare(this);
-    readBatteryCare();
     auto *service = new ServiceClient(QStringLiteral("Manager1"), this);
     if (!service->available()) {
         delete service;
@@ -61,30 +54,10 @@ ManagerEngine::ManagerEngine(bool demo, QObject *parent)
 
 // ───────────────────────────────────────────────────────────────────────── asimaos-managerd
 
-// Battery care as KDE's charge-limit helper sees it (Stable 1.12: the same limit System Settings
-// sets, so the two always agree).
-void ManagerEngine::readBatteryCare()
-{
-    m_care->read([this](const QVariantMap &care) {
-        const bool supported = care.value("supported").toBool();
-        const int value = care.value("value", 100).toInt();
-        m_careState.insert("limitSupported", supported);
-        m_careState.insert("limitEnabled", supported && value < 100);
-        m_careState.insert("limitFixed", care.value("fixed").toBool());
-        // While charging to 100 % once, the limit shown is the one that comes back.
-        const int back = m_careState.value("fullOnce").toInt();
-        m_careState.insert("chargeLimit", !supported ? 100 : back > 0 ? back : value);
-        for (auto it = m_careState.cbegin(); it != m_careState.cend(); ++it)
-            m_battery.insert(it.key(), it.value());
-        emit changed();
-    });
-}
-
 void ManagerEngine::onServiceChanged(const QString &area)
 {
+    Q_UNUSED(area)
     m_service->call(QStringLiteral("Status"), {}, [this](const QDBusMessage &r) { applyServiceStatus(ServiceClient::json(r)); });
-    if (area == QLatin1String("power"))
-        readBatteryCare();
 }
 
 void ManagerEngine::applyServiceStatus(const QJsonObject &s)
@@ -93,11 +66,6 @@ void ManagerEngine::applyServiceStatus(const QJsonObject &s)
     // remembers, the VPN in use and the connection attempts it stopped since the start.
     m_shield = s.value("shield").toObject().toVariantMap();
     m_shield.insert("managed", true);
-    // Battery care comes from KDE's helper (readBatteryCare); the service only says whether the
-    // battery charges to 100 % once, and the limit that comes back after.
-    const int back = s.value("device").toObject().value("chargeLimit").toObject().value("fullOnce").toInt();
-    m_careState.insert("fullOnce", back);
-    m_battery.insert("fullOnce", back);
     const QJsonObject bio = s.value("biometrics").toObject();
     if (!bio.isEmpty()) {
         m_biometrics.insert("useLogin", bio.value("useLogin").toBool(true));
@@ -116,7 +84,7 @@ void ManagerEngine::applySetting(const QString &area, const QString &key, const 
     };
     if (area == QLatin1String("shield")) {
         m_service->call(QStringLiteral("SetShield"), {key, QVariant::fromValue(QDBusVariant(value))});
-    } else if (area == QLatin1String("biometrics") || (area == QLatin1String("power") && key == QLatin1String("fullOnce"))) {
+    } else if (area == QLatin1String("biometrics")) {
         set(area, key, value.toBool());
     }
 }
@@ -139,7 +107,7 @@ void ManagerEngine::loadDemo()
                       {"monitors", QVariantList{item({{"name", "display0"}, {"label", "Built-in Screen"}, {"internal", true}, {"brightness", 70}, {"max", 100}}),
                                                 item({{"name", "display1"}, {"label", "DELL U2723QE"}, {"internal", false}, {"brightness", 45}, {"max", 100}})}}});
     m_biometrics = item({{"useLogin", true}, {"useUnlock", true}, {"useWebcam", false}, {"useAfterRestart", true}});
-    m_extras = DeviceReadings::demo(QStringLiteral("handheld"));
+    m_extras = item({{"fanControl", item({{"installed", true}, {"running", false}})}});
     m_shield = item({{"managed", true}, {"zone", "home"}, {"killSwitch", false}, {"available", true},
                      {"networks", QVariantList{item({{"uuid", "8c1f0a52-demo"}, {"name", "Home Wi-Fi"}, {"kind", "wifi"},
                                                       {"device", "wlan0"}, {"zone", "home"}, {"own", true}})}},
@@ -150,10 +118,9 @@ void ManagerEngine::loadDemo()
 }
 
 // A thin-and-light laptop: infrared camera, fingerprint in the power button, keyboard backlight.
-// "ideapad": a laptop whose battery care is on or off at a level it sets itself (Lenovo).
 void ManagerEngine::setDemoDevice(const QString &kind)
 {
-    if (!m_demo || (kind != QLatin1String("laptop") && kind != QLatin1String("ideapad")))
+    if (!m_demo || kind != QLatin1String("laptop"))
         return;
     const DeviceState::Demo d = DeviceState::demo(QStringLiteral("laptop"));
     m_device = d.device;
@@ -162,11 +129,7 @@ void ManagerEngine::setDemoDevice(const QString &kind)
     m_power = d.power;
     m_display = item({{"rgbLights", 0}, {"kbdAvailable", true}, {"kbdLevel", 1}, {"kbdMax", 2},
                       {"monitors", QVariantList{item({{"name", "display0"}, {"label", "Built-in Screen"}, {"internal", true}, {"brightness", 60}, {"max", 100}})}}});
-    m_extras = DeviceReadings::demo(QStringLiteral("laptop"));
-    if (kind == QLatin1String("ideapad")) {
-        m_device.insert("model", QStringLiteral("Lenovo IdeaPad Gaming 3"));
-        m_battery.insert("limitFixed", true);
-    }
+    m_extras = item({{"fanControl", item({{"installed", true}, {"running", false}})}});
     emit changed();
 }
 
@@ -210,14 +173,7 @@ void ManagerEngine::readLive()
 {
     if (m_demo)
         return;
-    const bool wasCharging = m_battery.value("status").toString() != QLatin1String("Discharging");
     m_battery = DeviceState::battery();
-    for (auto it = m_careState.cbegin(); it != m_careState.cend(); ++it)
-        m_battery.insert(it.key(), it.value());
-    // Charging to 100 % once ends when the charger comes out (the service does it): read it again.
-    if (m_service && wasCharging && m_careState.value("fullOnce").toInt() > 0
-        && m_battery.value("status").toString() == QLatin1String("Discharging"))
-        QTimer::singleShot(2000, this, [this] { onServiceChanged(QStringLiteral("power")); });
     m_thermals = DeviceState::thermals();
     m_display.insert("monitors", readMonitors());
     // Installed for the person or for everyone, Flatpak exports the desktop file to XDG_DATA_DIRS.
@@ -243,45 +199,11 @@ void ManagerEngine::setPowerProfile(const QString &profile)
 void ManagerEngine::set(const QString &area, const QString &key, const QVariant &value)
 {
     QVariantMap *target = area == QLatin1String("shield") ? &m_shield
-                        : area == QLatin1String("biometrics") ? &m_biometrics
-                        : area == QLatin1String("power") ? &m_battery : nullptr;
+                        : area == QLatin1String("biometrics") ? &m_biometrics : nullptr;
     if (!target)
         return;
 
-    if (area == QLatin1String("power") && key == QLatin1String("fullOnce")) {
-        // Charge to 100 % once (the service lifts the limit until the charger comes out).
-        if (!m_demo && !m_service)
-            return needsService(tr("Charging to 100 % once"));
-        if (!m_demo)
-            applySetting(area, key, value);
-        const int back = value.toBool() ? m_battery.value("chargeLimit").toInt() : 0;
-        m_careState.insert("fullOnce", back);
-        m_battery.insert("fullOnce", back);
-        emit toast(back > 0 ? tr("The battery charges to 100 % this time. Battery care comes back when you unplug the charger.")
-                            : tr("Battery care is back on."), QStringLiteral("ok"));
-        emit changed();
-        return;
-    }
-    if (!m_demo && area == QLatin1String("power")
-        && (key == QLatin1String("chargeLimit") || key == QLatin1String("limitEnabled"))) {
-        // Through KDE's charge-limit helper (it asks for the administrator's password); the service
-        // then remembers the limit so the next start puts it back on laptops that forget it.
-        const int limit = m_battery.value("chargeLimit").toInt();
-        const int percent = key == QLatin1String("chargeLimit") ? value.toInt()
-                          : value.toBool() ? (limit > 0 && limit < 100 ? limit : 80) : 100;
-        m_care->set(percent, [this, percent](bool ok, const QString &error) {
-            if (ok) {
-                if (m_service)
-                    m_service->call(QStringLiteral("Set"), {QStringLiteral("power"), QStringLiteral("chargeLimit"),
-                                                            QVariant::fromValue(QDBusVariant(percent))});
-                emit toast(percent < 100 ? tr("Battery care is on.") : tr("Battery care is off: the battery charges fully."),
-                           QStringLiteral("ok"));
-            } else if (!error.isEmpty()) {
-                emit toast(tr("Battery care couldn't be changed: %1").arg(error), QStringLiteral("warn"));
-            }
-            readBatteryCare();
-        });
-    } else if (!m_demo) {
+    if (!m_demo) {
         if (m_service) {
             applySetting(area, key, value);   // the page updates now; Status() corrects it if refused
         } else {
@@ -382,47 +304,17 @@ void ManagerEngine::openApp(const QString &command)
         emit toast(tr("Opens %1.").arg(parts.value(0)), QStringLiteral("info"));
 }
 
-// ───────────────────────────────────────────────────────────────────────── what's using the battery
-
-void ManagerEngine::measureBatteryUse()
-{
-    if (m_measuring)
-        return;
-    if (m_demo) {
-        m_batteryUse = {
-            item({{"name", "Firefox"}, {"icon", "firefox"}, {"share", 0.46}, {"core", 38}}),
-            item({{"name", "Steam"}, {"icon", "steam"}, {"share", 0.27}, {"core", 22}}),
-            item({{"name", "Plasma"}, {"icon", "plasma"}, {"share", 0.12}, {"core", 10}}),
-            item({{"name", "Visual Studio Code"}, {"icon", "com.visualstudio.code"}, {"share", 0.09}, {"core", 7}}),
-        };
-        return emit batteryUseChanged();
-    }
-    m_measuring = true;
-    emit batteryUseChanged();
-    ProcessUse::measure(this, ProcessUse::Whose::Mine, 4, 6, [this](const QVariantList &users, double) {
-        m_batteryUse = users;
-        m_measuring = false;
-        emit batteryUseChanged();
-    });
-}
-
-// ───────────────────────────────────────────────────────────────────────── the battery over time
+// ─────────────────────────────────────────────────────────────── the battery's health over time
 
 void ManagerEngine::readBatteryHistory()
 {
-    QVariantList health, level;
+    QVariantList health;
     const double now = double(QDateTime::currentSecsSinceEpoch());
     if (m_demo) {
-        // A year of slow wear, and a day of use: charged to the limit overnight, used in the day.
+        // A year of slow wear.
         for (int month = 0; month <= 12; ++month)
             health << item({{"t", now - (12 - month) * 30.0 * 86400}, {"v", 100.0 - month * 0.32 - (month > 7 ? (month - 7) * 0.25 : 0)},
                             {"cycles", 11 * month}});
-        double v = 41;
-        for (int i = 0; i <= 96; ++i) {
-            const int hour = (i / 4 + 9) % 24;
-            v = hour < 7 ? qMin(80.0, v + 6) : hour < 9 ? v : qMax(12.0, v - (hour > 18 ? 2.5 : 1.4));
-            level << item({{"t", now - (96 - i) * 900.0}, {"v", v}});
-        }
     } else {
         QFile log(QStringLiteral("/var/lib/asimaos/battery-history"));
         if (log.open(QIODevice::ReadOnly))
@@ -433,32 +325,8 @@ void ManagerEngine::readBatteryHistory()
                     health << item({{"t", double(day.startOfDay().toSecsSinceEpoch())}, {"v", f.at(1).toDouble()},
                                     {"cycles", f.value(2).toInt()}});
             }
-        // UPower keeps the charge level: the last day, at most one point every ten minutes.
-        const QString name = m_battery.value("name").toString();
-        QDBusMessage m = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.UPower"),
-                                                        QStringLiteral("/org/freedesktop/UPower/devices/battery_") + name,
-                                                        QStringLiteral("org.freedesktop.UPower.Device"), QStringLiteral("GetHistory"));
-        m << QStringLiteral("charge") << uint(86400) << uint(144);
-        const QDBusMessage r = name.isEmpty() ? QDBusMessage() : QDBusConnection::systemBus().call(m, QDBus::Block, 2000);
-        if (r.type() == QDBusMessage::ReplyMessage && !r.arguments().isEmpty()) {
-            const QDBusArgument arg = r.arguments().first().value<QDBusArgument>();
-            arg.beginArray();
-            while (!arg.atEnd()) {
-                uint t = 0, state = 0;
-                double v = 0;
-                arg.beginStructure();
-                arg >> t >> v >> state;
-                arg.endStructure();
-                if (v > 0)
-                    level << item({{"t", double(t)}, {"v", v}});
-            }
-            arg.endArray();
-            std::sort(level.begin(), level.end(), [](const QVariant &a, const QVariant &b) {
-                return a.toMap().value("t").toDouble() < b.toMap().value("t").toDouble();
-            });
-        }
     }
-    m_batteryHistory = item({{"health", health}, {"level", level}});
+    m_batteryHistory = item({{"health", health}});
     emit batteryHistoryChanged();
 }
 
@@ -466,81 +334,27 @@ void ManagerEngine::readBatteryHistory()
 
 namespace {
 
-QVariant readOne(const QString &what)
+// CoolerControl's service (fan curves and water coolers): { installed, running }.
+QVariantMap fanControl()
 {
-    if (what == QLatin1String("nightLight"))
-        return DeviceReadings::nightLight();
-    if (what == QLatin1String("buttons"))
-        return DeviceReadings::buttons();
-    if (what == QLatin1String("radios"))
-        return DeviceReadings::radios();
-    if (what == QLatin1String("privacy"))
-        return DeviceReadings::privacy();
-    if (what == QLatin1String("printers"))
-        return DeviceReadings::printers();
-    if (what == QLatin1String("sensors"))
-        return DeviceReadings::sensors();
-    if (what == QLatin1String("mice"))
-        return DeviceReadings::mice();
-    if (what == QLatin1String("wired"))
-        return DeviceReadings::wired();
-    if (what == QLatin1String("fanControl"))
-        return DeviceReadings::fanControl();
-    return {};
+    const bool installed = QFileInfo::exists(QStringLiteral("/usr/lib/systemd/system/coolercontrold.service"));
+    const bool running = installed && Util::run(QStringLiteral("systemctl"), {QStringLiteral("is-active"), QStringLiteral("coolercontrold.service")})
+                                          .trimmed() == QLatin1String("active");
+    return Util::item({{"installed", installed}, {"running", running}});
 }
 
 } // namespace
 
-// Each reading runs on its own thread (some ask programs or services that take a moment) and
-// lands on the page when it's there.
+// Read when the Hardware page opens, on its own thread (systemctl can take a moment).
 void ManagerEngine::readExtras(const QStringList &which)
 {
-    if (m_demo)
+    if (m_demo || !which.contains(QLatin1String("fanControl")))
         return;
-    for (const QString &what : which) {
-        if (what == QLatin1String("sensors")) {   // quick, and read every few seconds while shown
-            m_extras.insert(what, DeviceReadings::sensors());
+    QThread *thread = QThread::create([this] {
+        const QVariantMap value = fanControl();
+        QMetaObject::invokeMethod(this, [this, value] {
+            m_extras.insert(QStringLiteral("fanControl"), value);
             emit extrasChanged();
-            continue;
-        }
-        if (what == QLatin1String("printers")) {
-            // A scanning app: Skanpage, as a system app or a Flatpak.
-            const bool flatpak = QFileInfo::exists(QStringLiteral("/var/lib/flatpak/exports/share/applications/org.kde.skanpage.desktop"))
-                              || QFileInfo::exists(QDir::homePath() + QStringLiteral("/.local/share/flatpak/exports/share/applications/org.kde.skanpage.desktop"));
-            m_extras.insert("scanApp", Util::has(QStringLiteral("skanpage")) ? QStringLiteral("skanpage")
-                                       : flatpak ? QStringLiteral("flatpak run org.kde.skanpage") : QString());
-        }
-        QThread *thread = QThread::create([this, what] {
-            const QVariant value = readOne(what);
-            QMetaObject::invokeMethod(this, [this, what, value] {
-                m_extras.insert(what, value);
-                emit extrasChanged();
-            }, Qt::QueuedConnection);
-        });
-        connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-        thread->start();
-    }
-}
-
-void ManagerEngine::setWakeOnLan(const QString &uuid, bool on)
-{
-    QVariantList wired = m_extras.value("wired").toList();
-    for (QVariant &w : wired) {
-        QVariantMap m = w.toMap();
-        if (m.value("uuid").toString() == uuid)
-            m.insert("wake", on);
-        w = m;
-    }
-    m_extras.insert("wired", wired);
-    emit extrasChanged();
-    if (m_demo)
-        return;
-    QThread *thread = QThread::create([this, uuid, on] {
-        const bool ok = DeviceReadings::setWakeOnLan(uuid, on);
-        QMetaObject::invokeMethod(this, [this, ok] {
-            if (!ok)
-                emit toast(tr("Wake-on-LAN couldn't be changed."), QStringLiteral("warn"));
-            readExtras({QStringLiteral("wired")});
         }, Qt::QueuedConnection);
     });
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
@@ -571,126 +385,14 @@ void ManagerEngine::openFanControl()
         emit toast(tr("Opens CoolerControl in the browser."), QStringLiteral("info"));
 }
 
-void ManagerEngine::setMicrophoneMuted(bool muted)
-{
-    QVariantMap privacy = m_extras.value("privacy").toMap();
-    privacy.insert("micMuted", muted);
-    m_extras.insert("privacy", privacy);
-    emit extrasChanged();
-    if (!m_demo)
-        DeviceReadings::setMicrophoneMuted(muted);
-}
-
-void ManagerEngine::forgetCameraPermission(const QString &app)
-{
-    QVariantMap privacy = m_extras.value("privacy").toMap();
-    QVariantList apps = privacy.value("cameraApps").toList();
-    apps.erase(std::remove_if(apps.begin(), apps.end(), [&](const QVariant &a) { return a.toMap().value("id").toString() == app; }), apps.end());
-    privacy.insert("cameraApps", apps);
-    m_extras.insert("privacy", privacy);
-    emit extrasChanged();
-    if (!m_demo)
-        DeviceReadings::forgetCameraPermission(app);
-    emit toast(tr("It asks again the next time it wants the camera."), QStringLiteral("ok"));
-}
-
-// SANE's scanners (USB and network: some take a few seconds to answer).
-void ManagerEngine::findScanners()
-{
-    if (m_extras.value("scanning").toBool())
-        return;
-    m_extras.insert("scanning", true);
-    emit extrasChanged();
-    if (m_demo) {
-        QTimer::singleShot(1500, this, [this] {
-            m_extras.insert("scanners", QVariantList{item({{"name", "HP ENVY 6000 series flatbed scanner"}, {"device", "escl:demo"}})});
-            m_extras.insert("scanning", false);
-            emit extrasChanged();
-        });
-        return;
-    }
-    auto *p = new QProcess(this);
-    connect(p, &QProcess::finished, this, [this, p] {
-        static const QRegularExpression line(QStringLiteral("^device `(.+)' is an? (.+)$"));
-        QVariantList found;
-        for (const QString &l : QString::fromUtf8(p->readAllStandardOutput()).split(QLatin1Char('\n')))
-            if (const auto m = line.match(l.trimmed()); m.hasMatch())
-                found << item({{"device", m.captured(1)}, {"name", m.captured(2)}});
-        m_extras.insert("scanners", found);
-        m_extras.insert("scanning", false);
-        emit extrasChanged();
-        p->deleteLater();
-    });
-    connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
-        if (e != QProcess::FailedToStart)
-            return;
-        m_extras.insert("scanning", false);
-        emit extrasChanged();
-        p->deleteLater();
-    });
-    p->start(QStringLiteral("scanimage"), {QStringLiteral("-L")});
-    QTimer::singleShot(30000, p, [p] { p->kill(); });
-}
-
-// A gaming mouse's settings through libratbag (ratbagd), saved on the mouse itself.
-void ManagerEngine::changeMouse(const QString &device, const std::function<bool()> &change, const std::function<void(QVariantMap &)> &demo)
-{
-    if (m_demo) {
-        QVariantList mice = m_extras.value("mice").toList();
-        for (QVariant &m : mice) {
-            QVariantMap mm = m.toMap();
-            if (mm.value("path").toString() == device)
-                demo(mm);
-            m = mm;
-        }
-        m_extras.insert("mice", mice);
-        emit extrasChanged();
-        return;
-    }
-    if (!change())
-        emit toast(tr("The mouse didn't take the change."), QStringLiteral("warn"));
-    readExtras({QStringLiteral("mice")});
-}
-
-void ManagerEngine::setMouseLevel(const QString &device, const QString &level)
-{
-    changeMouse(device, [=] { return DeviceReadings::setMouseLevel(device, level); }, [&](QVariantMap &m) {
-        QVariantList levels = m.value("levels").toList();
-        for (QVariant &l : levels) {
-            QVariantMap lm = l.toMap();
-            lm.insert("active", lm.value("path").toString() == level);
-            l = lm;
-        }
-        m.insert("levels", levels);
-    });
-}
-
-void ManagerEngine::setMouseDpi(const QString &device, const QString &level, int dpi)
-{
-    changeMouse(device, [=] { return DeviceReadings::setMouseDpi(device, level, dpi); }, [&](QVariantMap &m) {
-        QVariantList levels = m.value("levels").toList();
-        for (QVariant &l : levels) {
-            QVariantMap lm = l.toMap();
-            if (lm.value("path").toString() == level)
-                lm.insert("dpi", dpi);
-            l = lm;
-        }
-        m.insert("levels", levels);
-    });
-}
-
-void ManagerEngine::setMouseRate(const QString &device, const QString &profile, int rate)
-{
-    changeMouse(device, [=] { return DeviceReadings::setMouseRate(device, profile, rate); }, [&](QVariantMap &m) { m.insert("rate", rate); });
-}
-
+// Asima App Center gets it: it is the one app whose online addresses can change (its Sources page),
+// so no address of ours is fixed in Asima Manager.
 void ManagerEngine::getHub()
 {
-    static const QUrl latest(QStringLiteral("https://github.com/asimaos/asimaos-hub/releases/latest/download/AsimaHub-x86_64.flatpak"));
-    if (m_demo || !QDesktopServices::openUrl(latest))
-        emit toast(tr("Opens the download of Asima Hub in the browser."), QStringLiteral("info"));
+    if (m_demo || !QProcess::startDetached(QStringLiteral("asimaos-appcenter"), {QStringLiteral("--set-up"), QStringLiteral("asimahub")}))
+        emit toast(tr("Asima App Center installs Asima Hub."), QStringLiteral("info"));
     else
-        emit toast(tr("The browser downloads Asima Hub. Open the file: Asima App Center installs it."), QStringLiteral("info"));
+        emit toast(tr("Asima App Center is installing Asima Hub: its progress is in the notification area."), QStringLiteral("info"));
 }
 
 void ManagerEngine::openHub()

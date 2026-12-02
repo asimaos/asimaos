@@ -119,7 +119,7 @@ DPage {
     Card {
         Layout.fillWidth: true
         title: qsTr("Where App Center looks things up")
-        subtitle: qsTr("This version's addresses stay as they are. You can add another one for each (a mirror, or a service's new home): it is tried when this version's address doesn't answer.")
+        subtitle: qsTr("This version's addresses stay as they are. You can add another one for each (a mirror, or a service's new home): it is tried when this version's address doesn't answer, or first when you choose.")
         icon: "network-server"
         spacing: 0
         Repeater {
@@ -135,7 +135,7 @@ DPage {
                     Layout.fillWidth: true
                     UiText { text: cat.modelData.title; font.weight: Font.Medium }
                     UiText { text: cat.modelData.url; variant: "small"; tone: "muted"; Layout.fillWidth: true; elide: Text.ElideRight }
-                    StatusPill { visible: !!cat.modelData.added; text: qsTr("Also yours"); tone: "accent" }
+                    StatusPill { visible: !!cat.modelData.added; text: cat.modelData.first ? qsTr("Yours first") : qsTr("Also yours"); tone: "accent" }
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -160,6 +160,18 @@ DPage {
                         text: qsTr("Remove")
                         variant: "ghost"
                         onClicked: Backend.setCatalogue(cat.modelData.id, "")
+                    }
+                }
+                // The person's address as the default: tried before this version's.
+                RowLayout {
+                    visible: !!cat.modelData.added
+                    Layout.fillWidth: true
+                    spacing: 8
+                    UiText { text: qsTr("Use mine first"); variant: "small"; Layout.fillWidth: true }
+                    DSwitch {
+                        checked: !!cat.modelData.first
+                        onToggled: Backend.setCatalogueFirst(cat.modelData.id, checked)
+                        Accessible.name: qsTr("Use my address first for %1").arg(cat.modelData.title)
                     }
                 }
             }
