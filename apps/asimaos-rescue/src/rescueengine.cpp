@@ -93,10 +93,10 @@ void RescueEngine::loadDemo()
         {"reserveBytes", 2e9},
     });
     m_snapshots = {
-        item({{"id", "@snapshots/home-2026-11-16-0300"}, {"title", tr("Today, 03:00")}, {"kind", "daily"}, {"size", 212e6}}),
-        item({{"id", "@snapshots/home-2026-11-15-0300"}, {"title", tr("Yesterday, 03:00")}, {"kind", "daily"}, {"size", 1.1e9}}),
-        item({{"id", "@snapshots/update-2026.11.15.1"}, {"title", tr("Before the update to 2026.11.15.1")}, {"kind", "update"}, {"size", 3.4e9}}),
-        item({{"id", "@snapshots/home-2026-11-14-0300"}, {"title", tr("14 November, 03:00")}, {"kind", "daily"}, {"size", 0.9e9}}),
+        item({{"id", "@snapshots/home/2026-11-16-0300"}, {"title", tr("Today, 03:00")}, {"kind", "daily"}, {"size", 212e6}}),
+        item({{"id", "@snapshots/home/2026-11-15-0300"}, {"title", tr("Yesterday, 03:00")}, {"kind", "daily"}, {"size", 1.1e9}}),
+        item({{"id", "@snapshots/home/2026-11-14-0300"}, {"title", tr("14 November, 03:00")}, {"kind", "daily"}, {"size", 0.9e9}}),
+        item({{"id", "@snapshots/update/2026.11.15.1/home"}, {"title", tr("Before the update to 2026.11.15.1")}, {"kind", "update"}, {"size", 3.4e9}}),
     };
     m_updateFiles = {
         item({{"path", "/run/rescue/usb/asimaos-2026.11.15.1.aosupd"}, {"version", "2026.11.15.1"}, {"size", 3.9e9},

@@ -24,8 +24,8 @@ DPage {
                 Layout.fillWidth: true
                 iconName: modelData.kind === "update" ? "download" : "view-history"
                 title: modelData.title
-                subtitle: (modelData.kind === "update" ? qsTr("Taken before an update") : qsTr("Daily snapshot"))
-                          + "  ·  " + qsTr("%1 changed since").arg(Theme.bytes(modelData.size))
+                subtitle: (modelData.kind === "update" ? qsTr("Taken before an update") : qsTr("Snapshot of your files"))
+                          + (modelData.size >= 0 ? "  ·  " + qsTr("%1 changed since").arg(Theme.bytes(modelData.size)) : "")
                 selected: page.chosen === modelData.id
                 focus: index === 0
                 activeFocusOnTab: true

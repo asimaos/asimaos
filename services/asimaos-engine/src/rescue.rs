@@ -17,7 +17,7 @@ pub const USAGE: &str = "\
 asimaos-rescue-engine status --json
 asimaos-rescue-engine unlock --json --secret-stdin          passphrase or recovery key on stdin
 asimaos-rescue-engine check | repair | free-space | start-previous | use-previous | approve-key | remove-tpm --json
-asimaos-rescue-engine restore SNAPSHOT --json                e.g. @snapshots/home-2026-11-16-0300
+asimaos-rescue-engine restore SNAPSHOT --json                @snapshots/home/2026-11-16-0300 or @snapshots/update/VERSION/home
 asimaos-rescue-engine reinstall FILE --json                  a signed .aosupd update file
 asimaos-rescue-engine factory-reset --json --user NAME --fullname TEXT --secrets-stdin
                                                             stdin: account password, then disk passphrase
@@ -344,27 +344,22 @@ pub fn main(args: &[String], out: &mut Out) -> Result<()> {
         }
         "restore" => {
             disk.need_pool()?;
-            let name = o.arg.strip_prefix("@snapshots/").unwrap_or("");
-            if name.is_empty()
-                || name.starts_with('.')
-                || !name.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
-                || !top().join(&o.arg).is_dir()
-            {
+            if !restorable(&o.arg) || !top().join(&o.arg).is_dir() {
                 return stop("That snapshot doesn't exist");
             }
             out.step("save", "active", "save");
-            let stamp = run("date", &["+%Y-%m-%d-%H%M"])?.trim().to_string();
+            // Today's files become a snapshot like the scheduled ones (UTC, as asimaos-svc names
+            // them), so Asima Maintenance lists it and can bring single files back from it.
+            let stamp = run("date", &["-u", "+%Y-%m-%d-%H%M"])?.trim().to_string();
             let t = top();
-            run(
-                "btrfs",
-                &[
-                    "subvolume",
-                    "snapshot",
-                    "-r",
-                    &t.join("@home").to_string_lossy(),
-                    &t.join(format!("@snapshots/home-before-restore-{stamp}")).to_string_lossy(),
-                ],
-            )?;
+            let keep = t.join("@snapshots/home").join(&stamp);
+            fs::create_dir_all(t.join("@snapshots/home"))?;
+            if !keep.exists() {
+                run(
+                    "btrfs",
+                    &["subvolume", "snapshot", "-r", &t.join("@home").to_string_lossy(), &keep.to_string_lossy()],
+                )?;
+            }
             out.step("save", "done", "");
             out.progress(0.4, "");
             out.step("restore", "active", "restore");
@@ -383,7 +378,13 @@ pub fn main(args: &[String], out: &mut Out) -> Result<()> {
             unsafe { libc::sync() };
             out.step("restore", "done", "");
             out.progress(1.0, "");
-            done(out, &format!("Your files are back as they were. Today's files are kept in the snapshot home-before-restore-{stamp}."));
+            done(
+                out,
+                &format!(
+                    "Your files are back as they were. Today's files are kept in the snapshot of {}.",
+                    stamp_title(&stamp)
+                ),
+            );
         }
         "reinstall" => reinstall(&disk, &o.arg, &o.foreign, out, &done)?,
         // The other version, once or from now on: the start order is set here as in Asima
@@ -500,18 +501,30 @@ fn status(disk: &Disk) -> Result<String> {
         total = df(&top(), "size");
         free = df(&top(), "avail");
         reserve = fs::metadata(top().join("@reserve/.emergency_ballast")).map(|m| m.len()).unwrap_or(0);
-        let mut names: Vec<String> = fs::read_dir(top().join("@snapshots"))
-            .map(|rd| {
-                rd.flatten()
-                    .filter(|e| e.path().is_dir())
-                    .map(|e| e.file_name().to_string_lossy().into_owned())
-                    .collect()
-            })
-            .unwrap_or_default();
-        names.sort();
-        for n in names {
-            let kind = if n.starts_with("update-") { "update" } else { "daily" };
-            snaps.push(json!({ "id": format!("@snapshots/{n}"), "title": n, "kind": kind, "size": 0 }));
+        // The snapshots of /home (asimaos-svc's layout): the scheduled ones, newest first, then
+        // the /home part of each set taken before an update. The size isn't known here (-1).
+        let names = |dir: &str| -> Vec<String> {
+            let mut v: Vec<String> = fs::read_dir(top().join(dir))
+                .map(|rd| {
+                    rd.flatten()
+                        .filter(|e| e.path().is_dir())
+                        .map(|e| e.file_name().to_string_lossy().into_owned())
+                        .collect()
+                })
+                .unwrap_or_default();
+            v.sort();
+            v.reverse();
+            v
+        };
+        for n in names("@snapshots/home") {
+            let id = format!("@snapshots/home/{n}");
+            snaps.push(json!({ "id": id, "title": stamp_title(&n), "kind": "daily", "size": -1 }));
+        }
+        for v in names("@snapshots/update") {
+            let (id, title) = (format!("@snapshots/update/{v}/home"), format!("Before the update to {v}"));
+            if top().join(&id).is_dir() {
+                snaps.push(json!({ "id": id, "title": title, "kind": "update", "size": -1 }));
+            }
         }
     }
     // Update files on USB sticks (mounted read-only under RUN/usb): only ones Asima OS signed.
@@ -930,9 +943,47 @@ fn wipe(disk: &Disk, tail: &str, out: &Out, done: &dyn Fn(&Out, &str)) -> Result
     Ok(())
 }
 
+/// A snapshot Asima Rescue may put back: `@snapshots/home/<YYYY-MM-DD-HHMM>` or
+/// `@snapshots/update/<version>/home` (asimaos-svc's layout).
+fn restorable(id: &str) -> bool {
+    let stamp = |s: &str| {
+        s.len() == 15
+            && s.bytes().enumerate().all(|(i, b)| if matches!(i, 4 | 7 | 10) { b == b'-' } else { b.is_ascii_digit() })
+    };
+    let version =
+        |v: &str| !v.is_empty() && v.split('.').all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+    match id.strip_prefix("@snapshots/") {
+        Some(rest) => match rest.split('/').collect::<Vec<_>>()[..] {
+            ["home", s] => stamp(s),
+            ["update", v, "home"] => version(v),
+            _ => false,
+        },
+        None => false,
+    }
+}
+
+/// `YYYY-MM-DD-HHMM` (UTC) → `YYYY-MM-DD HH:MM UTC`.
+fn stamp_title(s: &str) -> String {
+    match (s.get(..10), s.get(11..13), s.get(13..15)) {
+        (Some(d), Some(h), Some(m)) => format!("{d} {h}:{m} UTC"),
+        _ => s.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restorable_snapshots() {
+        assert!(restorable("@snapshots/home/2026-11-16-0300"));
+        assert!(restorable("@snapshots/update/2026.12.02.1/home"));
+        assert!(!restorable("@snapshots/home"));
+        assert!(!restorable("@snapshots/update/2026.12.02.1/root"));
+        assert!(!restorable("@snapshots/home/../../@root"));
+        assert!(!restorable("@home"));
+        assert_eq!(stamp_title("2026-11-16-0300"), "2026-11-16 03:00 UTC");
+    }
 
     #[test]
     fn rescue_helpers() {
