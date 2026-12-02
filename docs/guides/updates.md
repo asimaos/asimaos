@@ -26,7 +26,6 @@ never touches your files, apps or settings, and the version you had stays as the
 ## Tips
 
 - Updates need about 10 GB free. Asima Maintenance → Overview shows the space.
-- An update file has an end date (about four months). After it, download a current one.
 - Updates jump straight to the newest version from any earlier version, however old: no need to
   install every version in between, and a change of the project's key doesn't stop them. Asima
   Rescue (Reinstall Asima OS) and "Repair an installed Asima OS" on the USB stick install a version
