@@ -467,6 +467,8 @@ def check_installed(vm, version, reboot=True, encrypted=True, user=None, passwor
     out, _ = vm.run(esp("grep -h '^title' /boot/loader/entries/*.conf; bootctl status 2>/dev/null | grep -E '^ +Current Entry:'"))
     check("start menu shows the version number, no alpha/beta",
           f"Asima OS {version} (current)" in out and not re.search("alpha|beta", out, re.I), out)
+    check_start_order(vm)
+    check_login_screen(vm)
     out, _ = vm.run("asimaos; asimaos versions; asimaos health | head -n 3", 180)
     check("the asimaos command: status, versions and the health check",
           f"Asima OS {version}" in out and f"{version}  current" in out and "system-files" in out, out)
@@ -484,6 +486,44 @@ def check_installed(vm, version, reboot=True, encrypted=True, user=None, passwor
     check("/home persisted across reboot", "hi" in out.split(), out)
     m = mount_of(vm, "/")
     check("root is a fresh tmpfs again", m.split()[1:2] == ["tmpfs"], m)
+
+
+def check_start_order(vm):
+    """The start menu's order is the person's (2026-12-02): after a good start the entries carry the
+    order's sort keys; Asima Maintenance's SetStartOrder moves them and loader.conf keeps it."""
+    out, _ = vm.run("for i in $(seq 60); do systemctl -q is-active asimaos-finish-update.service && break; sleep 2; done; "
+                    + esp("grep -H '^sort-key' /boot/loader/entries/asimaos-*.conf"), 180)
+    keys = dict(re.findall(r"asimaos-(current|backup|rescue|failed)[^:]*\.conf:sort-key (\S+)", out))
+    check("start menu in the default order after a good start (current, then Rescue)",
+          keys.get("current") == "asimaos-1" and keys.get("rescue") == "asimaos-3", out)
+    maint = "busctl call io.github.asimaos.Maintenance1 /io/github/asimaos/Maintenance1 io.github.asimaos.Maintenance1"
+    out, _ = vm.run(f"{maint} SetStartOrder as 3 rescue current backup && "
+                    + esp("grep -h '^sort-key' /boot/loader/entries/asimaos-rescue.conf /boot/loader/entries/asimaos-current*.conf; "
+                          "grep -h '^# Order' /boot/loader/loader.conf"), 120)
+    check("Asima Maintenance puts Rescue on top: its entry first, the order kept in loader.conf",
+          out.split()[:4] == ["sort-key", "asimaos-1", "sort-key", "asimaos-2"] and "rescue current backup" in out, out)
+    out, _ = vm.run(f"{maint} SetStartOrder as 3 current backup rescue && "
+                    + esp("grep -h '^sort-key' /boot/loader/entries/asimaos-current*.conf; grep -c '^# Order' /boot/loader/loader.conf"), 120)
+    check("back to the default order: nothing noted in loader.conf", out.split() == ["sort-key", "asimaos-1", "0"], out)
+
+
+def check_login_screen(vm):
+    """Only Plasma on the login screen (2026-12-02): the set-up's and game mode's sessions are in a
+    folder only the login manager's daemon reads, not the greeter; KDE's Welcome Center is gone; the
+    set-up's account exists."""
+    out, _ = vm.run("ls /usr/share/wayland-sessions /usr/share/xsessions 2>/dev/null | grep -c '^asimaos'; "
+                    "ls /usr/share/asimaos/login-sessions/wayland-sessions | tr '\\n' ' '; echo; "
+                    "systemctl show -p Environment plasmalogin.service")
+    check("the set-up and game mode sessions: only in the login manager's own folder",
+          out.split()[:3] == ["0", "asimaos-game-mode.desktop", "asimaos-setup.desktop"]
+          and "/usr/share/asimaos/login-sessions" in out, out)
+    out, _ = vm.run("for p in $(pgrep -f '[g]reeter'); do echo \"$(cat /proc/$p/comm) $(tr '\\0' '\\n' < /proc/$p/environ | grep '^XDG_DATA_DIRS=')\"; done; echo end", 60)
+    greeters = [l for l in out.splitlines() if l.strip() and l.strip() != "end"]
+    check("the login screen's greeter doesn't look in that folder",
+          bool(greeters) and all("login-sessions" not in l for l in greeters), out)
+    out, _ = vm.run("{ ls /usr/bin/plasma-welcome; ls /usr/lib/qt6/plugins/kf6/kded/; } 2>/dev/null | grep -c -i welcome; "
+                    "getent passwd asimaos-setup | cut -d: -f3")
+    check("KDE's Welcome Center isn't installed; the set-up's account exists", out.split()[:2] == ["0", "61000"], out)
 
 
 def test_disk(version, secureboot=False):
