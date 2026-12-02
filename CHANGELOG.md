@@ -2,14 +2,6 @@
 
 Versions are `YYYY.MM.DD.N`. What works today and every test result: [docs/status.md](docs/status.md).
 
-## Unreleased
-
-- Asima App Center does two jobs for Asima Hub, each after asking you: it installs the apps you
-  ticked in the Hub's app groups, and it applies the Hub's new look for the desktop ("Reinvent
-  Asima OS UI": a KDE global theme and its parts, KWin scripts and a few settings, into your home
-  folder only) or puts your earlier look back. Its session service starts when the Hub asks.
-- Reset settings also forgets the look Asima Hub applied.
-
 ## 2026.12.02.1 (Stable 1.12)
 
 The first stable release. The builds between Beta 12 and it were internal test builds.
@@ -97,6 +89,23 @@ The first stable release. The builds between Beta 12 and it were internal test b
   which program keeps the processor busy, Wake-on-LAN, gaming mice, virtual surround sound, a
   game's frame limit and Steam Input layouts); the face set-up names each direction; Asima Dev
   opens Virtual Machine Manager on the same machines; the Python tools and Conda set up again.
+- Snapshots can be cleaned up: in Asima Maintenance → Snapshots & Backup, **Clean up** deletes all
+  but the newest snapshot of your files, and each snapshot has **Delete**. The one taken before the
+  newest update always stays, because going back after a failed start needs it. In the terminal:
+  `asimaos snapshots delete ID` and `asimaos snapshots clean`.
+- Asima Rescue lists the snapshots of your files, newest first, and puts one back; today's files
+  are kept as an ordinary snapshot first, so Asima Maintenance can bring single files back from it.
+- The disk guard covers more: `shred`, `nvme format`/`sanitize`, `hdparm`'s erase commands, `gdisk`
+  and the other formatting tools; `rm -r` of a person's whole home folder or of Asima OS's own
+  folders; and `chmod -R`, `chown -R`, `chgrp -R` of the system's folders. Each refusal, stop and
+  go-ahead is noted in the journal (`journalctl -t asimaos-guard`).
+- The `asimaos` command: `asimaos version`, `asimaos status --json` for scripts, the `open` zone
+  for `asimaos shield` (asked first), a usage line for each command, and Tab completion.
+- Asima App Center does two jobs for Asima Hub, each after asking you: it installs the apps you
+  ticked in the Hub's app groups, and it applies the Hub's new look for the desktop ("Reinvent
+  Asima OS UI": a KDE global theme and its parts, KWin scripts and a few settings, into your home
+  folder only) or puts your earlier look back. Its session service starts when the Hub asks.
+  Reset settings also forgets the look Asima Hub applied.
 - Fixed: "Set up Secure Boot" in Asima Maintenance answered "unknown method" since the rename.
 
 ## 2026.11.25.1 (Beta 12)

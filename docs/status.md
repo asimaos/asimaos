@@ -198,7 +198,7 @@ Gates prove the risky mechanics before the parts that depend on them are built.
 | `testbed/boot-test.py --iso` | Live session → encrypted install → installed system → restart | 59/59 |
 | `testbed/boot-test.py --iso --plain` | Live session → install without encryption (D9) → installed system → restart | 59/59 |
 | `testbed/boot-test.py --iso --update V2 V3` | Encrypted install → power cut during the update → crash and freeze during trial starts → going back and forward → the broken V3 falls back by itself; failed starts and the crash log listed | not run on this build yet; 79/79 on Beta 5 |
-| `apps/build.sh services-test` | 61 unit tests; `asimaos-updaterd`, `asimaos-maintenanced` (backups with restic included), `asimaos-managerd`, `asimaos-gamingd`, `asimaos-faced` end to end; each app against its service | all passed (61 unit tests, 130 checks) |
+| `apps/build.sh services-test` | 68 unit tests; `asimaos-updaterd`, `asimaos-maintenanced` (backups with restic included), `asimaos-managerd`, `asimaos-gamingd`, `asimaos-faced` end to end; each app against its service | all passed (68 unit tests, 149 checks, snapshot clean-up included) |
 | Asima Hub: `./build.sh test` (its own repository) | The feed's signature, the PC check, writing the USB stick | all passed |
 
 ## 9. On real hardware
