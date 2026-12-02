@@ -1,0 +1,4 @@
+# Asima OS release keys that must never be accepted again (a leaked or retired key): one key per
+# line, as hex (the last line of the key's .pub file). Every version ships this list as
+# /usr/share/asimaos/keys/broken.list; Asima Updater and Asima Rescue refuse a file signed with a
+# key listed here, even through a key change's link. Empty: no key is broken.

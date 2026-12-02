@@ -1,0 +1,25 @@
+#!/usr/bin/bash
+# Asima OS: a wired Xbox One-type controller that the kernel's xpad doesn't know (D7, Stable 1.12).
+# Started for every USB interface of that kind (70-asimaos-controllers.rules, asimaos-gip-fallback@
+# INTERFACE): after xpad had its chance, a pad still without a driver is given to xone's wired
+# driver, that pad only (new_id: its vendor and product). xone's wired driver has no device list
+# of its own, so it never takes a pad xpad drives.
+set -u
+intf=${1:?usage: asimaos-gip-fallback USB-INTERFACE}
+[[ ${intf} =~ ^[0-9]+-[0-9.]+:[0-9]+\.[0-9]+$ ]] || exit 0
+dir=/sys/bus/usb/devices/${intf}
+sleep 3                                   # xpad and the other drivers first
+[[ -d ${dir} && ! -e ${dir}/driver ]] || exit 0
+dev=${dir%:*}
+vendor=$(<"${dev}/idVendor") product=$(<"${dev}/idProduct")
+name=$(cat "${dev}/product" 2>/dev/null || echo "${vendor}:${product}")
+modprobe xone_wired 2>/dev/null || { echo "asimaos-gip-fallback: ${name} (${vendor}:${product}) has no driver, and xone's wired driver isn't in this version"; exit 0; }
+drv=$(ls -d /sys/bus/usb/drivers/xone*wired* 2>/dev/null | head -n1)
+[[ -n ${drv} ]] || { echo "asimaos-gip-fallback: xone's wired driver didn't register"; exit 0; }
+echo "${vendor} ${product} ff" > "${drv}/new_id" 2>/dev/null || true
+sleep 1
+if [[ -e ${dir}/driver ]]; then
+    echo "asimaos-gip-fallback: ${name} (${vendor}:${product}) now uses xone's wired driver"
+else
+    echo "asimaos-gip-fallback: ${name} (${vendor}:${product}) still has no driver"
+fi

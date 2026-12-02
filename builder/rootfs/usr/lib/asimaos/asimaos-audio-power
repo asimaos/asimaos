@@ -1,0 +1,23 @@
+#!/usr/bin/bash
+# Asima OS: the sound chip's power saving (snd_hda_intel) only on battery. On mains power, and on
+# PCs without a battery, it stays awake, so speakers don't pop or crackle when a sound starts; on
+# battery it sleeps after 10 s of silence. Called by 70-asimaos-hardware.rules:
+#   asimaos-audio-power ac|battery|auto   (auto: on battery only when a battery is the only power)
+set -uo pipefail
+f=/sys/module/snd_hda_intel/parameters/power_save
+[[ -w ${f} ]] || exit 0
+mode=${1:-auto}
+if [[ ${mode} == auto ]]; then
+    mode=ac
+    on_mains=no has_mains=no
+    for s in /sys/class/power_supply/*; do
+        [[ $(cat "${s}/type" 2>/dev/null) == Mains ]] || continue
+        has_mains=yes
+        [[ $(cat "${s}/online" 2>/dev/null) == 1 ]] && on_mains=yes
+    done
+    [[ ${has_mains} == yes && ${on_mains} == no ]] && mode=battery
+fi
+case ${mode} in
+    ac) echo 0 > "${f}" ;;
+    battery) echo 10 > "${f}" ;;
+esac

@@ -1,0 +1,8 @@
+#!/usr/bin/bash
+# Asima OS: the set-up is done (asimaos-setup-done.service, started by the set-up when the account
+# is made, D59): its automatic sign-in goes, and its account is locked for good. A factory reset
+# brings both back with the fresh /etc.
+set -u
+rm -f /etc/plasmalogin.conf.d/80-asimaos-setup.conf
+usermod --lock --expiredate 1 --shell /usr/bin/nologin asimaos-setup 2>/dev/null || true
+echo "asimaos-setup-done: the set-up is done; the login screen shows the new account"

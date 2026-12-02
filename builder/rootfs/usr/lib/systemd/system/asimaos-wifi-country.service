@@ -1,0 +1,8 @@
+[Unit]
+Description=Asima OS: the Wi-Fi's country rules from the time zone
+After=systemd-udevd.service
+ConditionPathExists=/etc/localtime
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/asimaos/asimaos-wifi-country

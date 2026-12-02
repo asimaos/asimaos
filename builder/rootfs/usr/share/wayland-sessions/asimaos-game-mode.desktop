@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Game mode (Steam)
+Comment=Steam's full-screen interface, like a games console. Leave it with Switch to Desktop.
+Exec=/usr/lib/asimaos/asimaos-game-session
+DesktopNames=gamescope
+# Not offered on the login screen (Stable 1.12): game mode starts from Asima Gaming's "Switch to
+# game mode" (shown when Steam is installed) or by itself at start-up (Start in game mode).
+NoDisplay=true

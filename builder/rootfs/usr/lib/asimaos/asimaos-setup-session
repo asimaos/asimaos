@@ -1,0 +1,5 @@
+#!/usr/bin/bash
+# Asima OS: the set-up's session (D59): KWin with the set-up on the whole screen and nothing else.
+# When the set-up ends (its account made), KWin ends with it; the login screen comes back, now
+# without the set-up's automatic sign-in. If it stops before that, the login manager starts it again.
+exec kwin_wayland --xwayland --no-lockscreen --exit-with-session /usr/bin/asimaos-setup

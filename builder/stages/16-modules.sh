@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Stage 16: extra kernel modules (D55), built against this image's exact kernel and signed with
+# this build's Secure Boot key, so they also load under lockdown (sign_module, common.sh):
+#   v4l2loopback  virtual cameras (OBS Studio's virtual camera), from Arch's v4l2loopback-dkms
+#   vhba          virtual CD/DVD drives for CDEmu (disc images, for older games), from Arch's
+#                 vhba-module-dkms
+#   xpadneo       Xbox controllers over Bluetooth (every button, rumble, battery), from its source
+#                 at a pinned release (ASIMAOS_XPADNEO)
+#   xone          Microsoft's Xbox Wireless Adapter and what pairs with it (controllers, headsets,
+#                 chatpads); wired controllers stay with the kernel's own xpad. Its wired driver
+#                 comes without a device list, so it never takes a pad by itself: only a wired
+#                 Xbox One-type pad that xpad doesn't know is given to it, one at a time
+#                 (asimaos-gip-fallback, D7). The adapter's firmware is Microsoft's: Asima Gaming
+#                 fetches it when asked.
+#   zenergy       AMD processors' power use (per core and package), from its source (ASIMAOS_ZENERGY)
+#   ayn-platform  the AYN Loki handhelds' fan and lights, from its source (ASIMAOS_AYN)
+# The kernel headers and build tools live only in this throw-away container, from the same
+# archive snapshot as the image, so they are the image kernel's own.
+source /work/builder/stages/common.sh
+
+KVER="$(kver)"
+DEST="${ROOT}/usr/lib/modules/${KVER}/updates/asimaos"
+SRC="${BUILD}/modules-src"
+
+step "Kernel headers ${KVER} and the modules' sources"
+pacman -S --needed --noconfirm --cachedir /var/cache/pacman/pkg \
+    base-devel bc git linux-headers v4l2loopback-dkms vhba-module-dkms >/dev/null
+KDIR="/usr/lib/modules/${KVER}/build"
+[[ -f ${KDIR}/Makefile ]] || die "linux-headers is not for the image's kernel ${KVER} ($(ls /usr/lib/modules | tr '\n' ' '))"
+rm -rf "${SRC}" "${DEST}"
+mkdir -p "${SRC}" "${DEST}"
+cp -a /usr/src/v4l2loopback-*/. "${SRC}/v4l2loopback/"
+cp -a /usr/src/vhba-module-*/. "${SRC}/vhba/"
+fetch() {  # NAME "URL COMMIT TAG": the source at exactly that commit
+    local url commit tag
+    read -r url commit tag <<<"$2"
+    git clone -q "${url}" "${SRC}/$1"
+    git -C "${SRC}/$1" -c advice.detachedHead=false checkout -q "${commit}"
+    [[ $(git -C "${SRC}/$1" rev-parse HEAD) == "${commit}" ]] || die "$1 is not at ${commit} (${tag})"
+}
+fetch xpadneo "${ASIMAOS_XPADNEO}"
+fetch xone "${ASIMAOS_XONE}"
+fetch zenergy "${ASIMAOS_ZENERGY}"
+fetch ayn "${ASIMAOS_AYN}"
+
+step "Building them for ${KVER}"
+make -s -C "${KDIR}" M="${SRC}/v4l2loopback" -j"$(nproc)" modules
+make -s -C "${KDIR}" M="${SRC}/vhba" -j"$(nproc)" modules
+# xpadneo and xone come from outside the kernel and aren't promised to build on every new kernel:
+# when one doesn't, the build goes on without it and says so (the end of this stage and
+# modules-missing.txt in build/out). Only that driver's devices lose out: Xbox controllers over
+# Bluetooth fall back to the kernel's own driver (fewer buttons, no rumble), and the Xbox Wireless
+# Adapter isn't supported in that version (Asima Gaming says so; Bluetooth or a cable still work).
+# v4l2loopback and vhba are Arch's own packages for this very kernel, so they must build.
+KOS=("${SRC}/v4l2loopback/v4l2loopback.ko" "${SRC}/vhba/vhba.ko")
+MISSING=()
+if make -s -C "${SRC}/xpadneo/hid-xpadneo" KERNEL_SOURCE_DIR="${KDIR}" -j"$(nproc)" modules; then
+    KOS+=("${SRC}/xpadneo/hid-xpadneo/src/hid-xpadneo.ko")
+else
+    MISSING+=("xpadneo (${ASIMAOS_XPADNEO##* }): Xbox controllers over Bluetooth use the kernel's own driver")
+fi
+# xone's wired driver without its device list (Stable 1.12, D7): only asimaos-gip-fallback hands
+# it a pad (new_id), so it can never take one from xpad.
+# Only wired.c: dongle.c has a device list too, and the adapter's driver must keep it.
+wired="${SRC}/xone/transport/wired.c"
+grep -q 'MODULE_DEVICE_TABLE(usb' "${wired}" 2>/dev/null || wired=""
+[[ -n ${wired} ]] && perl -0pi -e 's/(static const struct usb_device_id \w+\[\] = \{).*?(\n\};)/$1\n\t{ }$2/s' "${wired}"
+if make -s -C "${KDIR}" M="${SRC}/xone" -j"$(nproc)" modules; then
+    if [[ -z ${wired} ]] || modinfo -F alias "${SRC}/xone/xone_wired.ko" 2>/dev/null | grep -q '^usb:'; then
+        # Its list couldn't be emptied: left out, as before (wired pads xpad doesn't know get none).
+        rm -f "${SRC}/xone/xone_wired.ko"
+        MISSING+=("xone's wired driver (${ASIMAOS_XONE##* }): wired Xbox One-type pads that xpad doesn't know get no driver")
+    fi
+    # The adapter's driver finds the adapter by its device list: never shipped without it.
+    modinfo -F alias "${SRC}/xone/xone_dongle.ko" 2>/dev/null | grep -q '^usb:' \
+        || die "xone's adapter driver has no device list: the Xbox Wireless Adapter would get no driver"
+    KOS+=("${SRC}"/xone/xone_*.ko)
+else
+    MISSING+=("xone (${ASIMAOS_XONE##* }): no driver for the Xbox Wireless Adapter")
+fi
+# zenergy and ayn-platform, like xpadneo: from outside the kernel, so a failure only costs their devices.
+if make -s -C "${KDIR}" M="${SRC}/zenergy" -j"$(nproc)" modules; then
+    KOS+=("${SRC}/zenergy/zenergy.ko")
+else
+    MISSING+=("zenergy (${ASIMAOS_ZENERGY##* }): no power readings of AMD processors")
+fi
+if make -s -C "${KDIR}" M="${SRC}/ayn" -j"$(nproc)" modules; then
+    KOS+=("${SRC}/ayn/ayn-platform.ko")
+else
+    MISSING+=("ayn-platform (${ASIMAOS_AYN##* }): no fan or light control on AYN Loki handhelds")
+fi
+
+step "Signing and installing them (updates/asimaos)"
+for ko in "${KOS[@]}"; do
+    [[ -f ${ko} ]] || die "${ko##*/} was not built"
+    strip --strip-debug "${ko}"
+    zstd -q -19 -f "${ko}" -o "${DEST}/${ko##*/}.zst"
+    sign_module "${DEST}/${ko##*/}.zst"
+    echo "  ${ko##*/}"
+done
+# xpadneo takes Xbox controllers over Bluetooth from the generic driver (its module aliases), and
+# keeps Steam from reading them a second time through hidraw (its udev rules); only when it built.
+if [[ -f ${DEST}/hid-xpadneo.ko.zst ]]; then
+    install -Dm0644 "${SRC}/xpadneo/hid-xpadneo/etc-modprobe.d/xpadneo.conf" "${ROOT}/usr/lib/modprobe.d/xpadneo.conf"
+    for r in "${SRC}"/xpadneo/hid-xpadneo/etc-udev-rules.d/*.rules; do
+        install -Dm0644 "${r}" "${ROOT}/usr/lib/udev/rules.d/${r##*/}"
+    done
+fi
+# xone's own install blacklists xpad and the Wi-Fi driver mt76x2u. Neither is needed here: xone's
+# wired driver takes only pads xpad left without a driver, and only the Xbox Wireless Adapter is taken from
+# mt76x2u (which knows its chip), so USB Wi-Fi sticks with that chip keep working
+# (udev/70-asimaos-controllers.rules).
+with_root_mounts chroot "${ROOT}" depmod "${KVER}"
+SIGNED=(v4l2loopback vhba)
+[[ -f ${DEST}/hid-xpadneo.ko.zst ]] && SIGNED+=(hid_xpadneo)
+[[ -f ${DEST}/xone_dongle.ko.zst ]] && SIGNED+=(xone_gip xone_dongle xone_gip_gamepad)
+[[ -f ${DEST}/xone_wired.ko.zst ]] && SIGNED+=(xone_wired)
+[[ -f ${DEST}/zenergy.ko.zst ]] && SIGNED+=(zenergy)
+[[ -f ${DEST}/ayn-platform.ko.zst ]] && SIGNED+=(ayn_platform)
+for m in "${SIGNED[@]}"; do
+    with_root_mounts chroot "${ROOT}" modinfo -k "${KVER}" -F sig_id "${m}" | grep PKCS >/dev/null || die "${m} is not signed"
+done
+with_root_mounts chroot "${ROOT}" modinfo -k "${KVER}" -n xpad | grep /kernel/drivers/input/joystick/ >/dev/null \
+    || die "xpad isn't the kernel's own"
+[[ ! -e ${DEST}/xone_wired.ko.zst ]] || ! with_root_mounts chroot "${ROOT}" modinfo -k "${KVER}" -F alias xone_wired | grep -q '^usb:' \
+    || die "xone's wired driver must not take pads by itself (it has USB aliases)"
+rm -rf "${SRC}"
+# What this version lacks, said plainly at the end of the stage and kept with the build's files.
+rm -f "${OUT}/modules-missing.txt"
+if ((${#MISSING[@]})); then
+    printf '%s\n' "${MISSING[@]}" > "${OUT}/modules-missing.txt"
+    printf '  WARNING: not built for %s: %s\n' "${KVER}" "${MISSING[@]}" >&2
+else
+    echo "  every extra module built for ${KVER}"
+fi

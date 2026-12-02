@@ -1,0 +1,13 @@
+#!/usr/bin/bash
+# Asima OS: tells the Wi-Fi which country's rules to follow (its channels and transmit power), from
+# the time zone chosen at installation or later in System Settings. Without it the Wi-Fi keeps the
+# "world" rules, which leave out channels many countries allow. Run at start, when a Wi-Fi device
+# appears (70-asimaos-hardware.rules) and when the time zone changes (asimaos-wifi-country.path).
+set -uo pipefail
+zone=$(readlink /etc/localtime 2>/dev/null) || exit 0
+zone=${zone#*zoneinfo/}
+case ${zone} in ''|UTC|Etc/*|*/UTC) exit 0 ;; esac
+cc=$(awk -v z="${zone}" '$1 !~ /^#/ && $3 == z { print $1; exit }' /usr/share/zoneinfo/zone.tab 2>/dev/null)
+[[ ${cc} =~ ^[A-Z][A-Z]$ ]] || exit 0
+compgen -G '/sys/class/ieee80211/*' >/dev/null || exit 0
+exec iw reg set "${cc}"

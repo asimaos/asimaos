@@ -1,0 +1,22 @@
+# Asima OS: small hardware settings (picked from the reference distributions, 1 Dec 2026).
+
+# The Wi-Fi follows the country of the time zone as soon as a Wi-Fi device appears.
+SUBSYSTEM=="ieee80211", ACTION=="add", TAG+="systemd", ENV{SYSTEMD_WANTS}+="asimaos-wifi-country.service"
+
+# Sound: power saving only on battery (asimaos-audio-power): no pops on mains power.
+ACTION=="add", SUBSYSTEM=="sound", KERNEL=="card*", DRIVERS=="snd_hda_intel", RUN+="/usr/lib/asimaos/asimaos-audio-power auto"
+ACTION=="add|change", SUBSYSTEM=="power_supply", ENV{POWER_SUPPLY_TYPE}=="Mains", ENV{POWER_SUPPLY_ONLINE}=="1", RUN+="/usr/lib/asimaos/asimaos-audio-power ac"
+ACTION=="add|change", SUBSYSTEM=="power_supply", ENV{POWER_SUPPLY_TYPE}=="Mains", ENV{POWER_SUPPLY_ONLINE}=="0", RUN+="/usr/lib/asimaos/asimaos-audio-power battery"
+
+# USB sticks and USB disks: a small write cache (16 MiB) per drive, so copying shows its real
+# progress and the drive is safe to pull out soon after the copy ends, instead of the whole file
+# waiting in memory. Internal disks are left alone.
+ACTION=="add", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_BUS}=="usb", TEST=="bdi/max_bytes", \
+    RUN+="/usr/bin/sh -c 'echo 1 > /sys%p/bdi/strict_limit; echo 16777216 > /sys%p/bdi/max_bytes'"
+
+# NVIDIA graphics on laptops: the chip may power down when nothing uses it (runtime D3, with
+# NVreg_DynamicPowerManagement in modprobe.d/asimaos-hardware.conf); its sound part too.
+ACTION=="bind", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x030000|0x030200|0x040300", \
+    TEST=="power/control", ATTR{power/control}="auto"
+ACTION=="unbind", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x030000|0x030200|0x040300", \
+    TEST=="power/control", ATTR{power/control}="on"

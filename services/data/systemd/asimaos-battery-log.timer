@@ -1,0 +1,10 @@
+[Unit]
+Description=Asima Manager: the battery's health, once a day
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=30min
+
+[Install]
+WantedBy=timers.target

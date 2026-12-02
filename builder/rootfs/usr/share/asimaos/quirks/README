@@ -1,0 +1,3 @@
+Per-model device fixes, applied at every start by asimaos-quirks.service
+(/usr/lib/asimaos/asimaos-quirks explains the format). One file per model or family,
+named after it, ending in .quirk. Add a fix only when it is checked on that model.

@@ -1,0 +1,109 @@
+#!/usr/bin/bash
+# Asima OS self-maintenance (docs/architecture.md §12). Results go to /var/lib/asimaos/maintenance/NAME.json,
+# shown by Asima Maintenance (Health).
+#
+#   asimaos-maintenance scrub     weekly, on AC power: reads every block and checks it; metadata is
+#                                repaired from its second copy; damaged files are listed so they
+#                                can be restored from a backup or a snapshot
+#   asimaos-maintenance balance   monthly: gives back block groups that are less than 20 % used
+#   asimaos-maintenance ssd       weekly: every built-in disk's health from SMART (an SSD's wear and
+#                                data written; errors: NVMe media errors, or a hard disk's
+#                                reallocated and pending sectors), and a line per disk in
+#                                disk-history, so Asima Maintenance shows the trend
+set -u
+OUT=/var/lib/asimaos/maintenance
+POOL=/var        # any mount of the pool covers the whole pool
+
+json_str() {
+    local s=${1//\\/\\\\}
+    s=${s//\"/\\\"}
+    printf '"%s"' "${s//$'\n'/ }"
+}
+
+save() {  # NAME JSON
+    mkdir -p "${OUT}"
+    printf '%s\n' "$2" > "${OUT}/$1.json.new" && mv -f "${OUT}/$1.json.new" "${OUT}/$1.json"
+}
+
+scrub() {
+    local out rc bad fixed files
+    # Exit status 3: errors that could not be repaired.
+    out=$(btrfs scrub start -B "${POOL}" 2>&1); rc=$?
+    read -r bad fixed < <(awk '
+        /Error summary:/ && !/no errors found/ { found = 1 }
+        /Uncorrectable:/ { bad += $2 }
+        /Corrected:/ { fixed += $2 }
+        END { if (found && bad + fixed == 0) bad = 1; print bad + 0, fixed + 0 }' <<<"${out}")
+    # The kernel names the files it could not repair.
+    files=$(journalctl -k -b --since "-1d" -o cat 2>/dev/null | sed -n 's/.*checksum error.*(path: \(.*\)).*/\1/p' | sort -u | head -n 20 | paste -sd,)
+    if (( rc == 0 && bad == 0 )); then
+        save scrub "{\"ok\": true, \"detail\": \"\", \"at\": $(date +%s), \"uncorrectable\": 0, \"corrected\": ${fixed}}"
+    else
+        save scrub "{\"ok\": false, \"detail\": $(json_str "${files:-${out##*$'\n'}}"), \"at\": $(date +%s), \"uncorrectable\": ${bad}, \"corrected\": ${fixed}}"
+    fi
+    echo "${out}"
+    return "${rc}"
+}
+
+balance() {
+    local out rc
+    out=$(btrfs balance start -dusage=20 -musage=20 "${POOL}" 2>&1); rc=$?
+    save balance "{\"ok\": $( ((rc == 0)) && echo true || echo false ), \"detail\": $(json_str "${out##*$'\n'}"), \"at\": $(date +%s)}"
+    echo "${out}"
+    return "${rc}"
+}
+
+ssd() {
+    local dev j used written worst=0 total=0 disks=() name kind errors passed first since today hist new failing=0
+    hist="${OUT}/disk-history"     # "DATE DEVICE PERCENT-USED ERRORS", a line per disk and run
+    today=$(date +%F)
+    mkdir -p "${OUT}"
+    new=$(grep -v "^${today} " "${hist}" 2>/dev/null)
+    for dev in /dev/nvme[0-9]n1 /dev/sd[a-z]; do
+        [[ -b ${dev} ]] || continue
+        # USB sticks and card readers come and go: only the computer's own disks.
+        [[ $(cat "/sys/class/block/${dev##*/}/removable" 2>/dev/null) == 1 ]] && continue
+        j=$(smartctl -j -a "${dev}" 2>/dev/null) || [[ -n ${j} ]] || continue
+        [[ $(cat "/sys/class/block/${dev##*/}/queue/rotational" 2>/dev/null) == 0 ]] && kind=ssd || kind=hdd
+        used=$(jq -r '.nvme_smart_health_information_log.percentage_used
+                      // ((.ata_device_statistics.pages[]?.table[]? | select(.name == "Percentage Used Endurance Indicator") | .value) // empty)
+                      // empty' <<<"${j}" 2>/dev/null | head -n1)
+        # NVMe: units of 1,000 × 512 bytes. SATA: Total_LBAs_Written × logical block size.
+        written=$(jq -r '(.nvme_smart_health_information_log.data_units_written // empty | . * 512000)
+                         // ((.ata_smart_attributes.table[]? | select(.id == 241) | .raw.value) * (.logical_block_size // 512))
+                         // empty' <<<"${j}" 2>/dev/null | head -n1)
+        # Errors that only grow on a disk that wears out: NVMe media errors; reallocated, pending
+        # and uncorrectable sectors (SMART 5, 197, 198).
+        errors=$(jq -r '.nvme_smart_health_information_log.media_errors
+                        // ([.ata_smart_attributes.table[]? | select(.id == 5 or .id == 197 or .id == 198) | .raw.value] | add)
+                        // empty' <<<"${j}" 2>/dev/null | head -n1)
+        passed=$(jq -r 'if .smart_status.passed == null then "null" else .smart_status.passed end' <<<"${j}" 2>/dev/null)
+        name=$(jq -r '.model_name // "Disk"' <<<"${j}" 2>/dev/null)
+        [[ ${used} =~ ^[0-9]+$ ]] || used=0
+        [[ ${written} =~ ^[0-9]+$ ]] || written=0
+        [[ ${errors} =~ ^[0-9]+$ ]] || errors=0
+        [[ ${passed} == true || ${passed} == false ]] || passed=null
+        # Since when Asima OS watches this disk, and its errors then.
+        since='' first=''
+        read -r since first < <(awk -v d="${dev}" '$2 == d { print $1, $4; exit }' <<<"${new}")
+        [[ -n ${since:-} ]] || { since=${today}; first=${errors}; }
+        (( used > worst )) && worst=${used}
+        [[ ${passed} == false ]] || (( errors > ${first:-0} )) && failing=1
+        total=$(( total + written ))
+        new+=$'\n'"${today} ${dev} ${used} ${errors}"
+        disks+=("{\"device\": $(json_str "${dev}"), \"model\": $(json_str "${name}"), \"kind\": \"${kind}\", \"percentageUsed\": ${used}, \"bytesWritten\": ${written}, \"errors\": ${errors}, \"errorsFirst\": ${first:-0}, \"since\": \"${since}\", \"passed\": ${passed}}")
+    done
+    (( ${#disks[@]} )) || return 0      # no disk SMART can read: nothing to log
+    # About ten years of weekly lines for a few disks.
+    sed '/^$/d' <<<"${new}" | tail -n 2000 > "${hist}.new" && mv -f "${hist}.new" "${hist}"
+    local IFS=,
+    save ssd "{\"ok\": $( ((worst < 90 && !failing)) && echo true || echo false ), \"percentageUsed\": ${worst}, \"bytesWritten\": ${total}, \"at\": $(date +%s), \"disks\": [${disks[*]}]}"
+    cat "${OUT}/ssd.json"
+}
+
+case ${1:-} in
+    scrub) scrub ;;
+    balance) balance ;;
+    ssd) ssd ;;
+    *) echo "usage: asimaos-maintenance scrub|balance|ssd" >&2; exit 2 ;;
+esac

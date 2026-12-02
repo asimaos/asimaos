@@ -1,0 +1,21 @@
+// Asima OS: the set-up account (D59) may set the language, keyboard, time zone and computer name,
+// make the first account and end the set-up, without a password: it is signed in by itself at the
+// first start after an installation or factory reset, at this computer, and locked afterwards.
+polkit.addRule(function (action, subject) {
+    if (subject.user !== "asimaos-setup" || !subject.local || !subject.active)
+        return polkit.Result.NOT_HANDLED;
+    switch (action.id) {
+    case "org.freedesktop.locale1.set-locale":
+    case "org.freedesktop.locale1.set-keyboard":
+    case "org.freedesktop.timedate1.set-timezone":
+    case "org.freedesktop.hostname1.set-static-hostname":
+    case "org.freedesktop.hostname1.set-hostname":
+    case "org.freedesktop.accounts.user-administration":
+        return polkit.Result.YES;
+    case "org.freedesktop.systemd1.manage-units":
+        if (action.lookup("unit") === "asimaos-setup-done.service" && action.lookup("verb") === "start")
+            return polkit.Result.YES;
+        return polkit.Result.NOT_HANDLED;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

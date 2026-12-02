@@ -1,0 +1,9 @@
+[Unit]
+Description=Asima OS set-up: done
+Documentation=file:///usr/share/doc/asimaos/DESIGN.md
+# Started by the set-up only, through polkit (50-asimaos-setup.rules).
+ConditionPathExists=/etc/plasmalogin.conf.d/80-asimaos-setup.conf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/asimaos/asimaos-setup-done

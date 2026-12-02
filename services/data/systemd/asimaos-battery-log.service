@@ -1,0 +1,9 @@
+[Unit]
+Description=Asima Manager: the battery's health, once a day, for its history
+Documentation=file:///usr/share/doc/asimaos/DESIGN.md
+ConditionPathExistsGlob=/sys/class/power_supply/BAT*
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/asimaos/asimaos-managerd --log-battery
+Nice=19

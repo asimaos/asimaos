@@ -1,0 +1,73 @@
+#!/usr/bin/bash
+# Asima Gaming's per-game profiles (Stable 1.12), run as the person playing
+# (asimaos-game-profiles.service, a user unit). While a Steam game with a profile runs, its power
+# mode and CPU scheduler are on; when it ends, the ones from before come back. Steam starts every
+# game through its "reaper" with "AppId=N" on the command line: that is how the game is known, for
+# Flatpak Steam too. Profiles: ~/.config/asimaos-gaming/profiles/APPID.conf (Asima Gaming writes
+# them): NAME=, POWER= (power-saver, balanced, performance; empty keeps it), SCHEDULER= (lavd,
+# bpfland, default; empty keeps it), FPS= (only for the launch options Asima Gaming shows).
+set -u
+dir=${XDG_CONFIG_HOME:-${HOME}/.config}/asimaos-gaming/profiles
+active='' before_power='' before_sched=''
+
+# The AppId of a running Steam game that has a profile, if any.
+running_profiled() {
+    local p comm cmd
+    for p in /proc/[0-9]*; do
+        read -r comm < "${p}/comm" 2>/dev/null || continue
+        [[ ${comm} == reaper ]] || continue
+        cmd=$(tr '\0' ' ' < "${p}/cmdline" 2>/dev/null) || continue
+        if [[ ${cmd} =~ AppId=([0-9]+) && -f ${dir}/${BASH_REMATCH[1]}.conf ]]; then
+            echo "${BASH_REMATCH[1]}"
+            return
+        fi
+    done
+}
+
+value() {  # FILE KEY
+    sed -n "s/^$2=//p" "$1" | head -n1
+}
+
+power_now() { powerprofilesctl get 2>/dev/null; }
+sched_now() {
+    # org.scx.Loader's CurrentScheduler: "scx_lavd", or "unknown" when none runs.
+    busctl --system --json=short get-property org.scx.Loader /org/scx/Loader org.scx.Loader CurrentScheduler 2>/dev/null \
+        | sed -n 's/.*"data":"scx_\([a-z]*\)".*/\1/p;s/.*"data":"unknown".*/default/p'
+}
+set_power() { [[ -n $1 ]] && powerprofilesctl set "$1" 2>/dev/null; }
+# Through Asima Gaming's service: for now only, the scheduler chosen in Asima Gaming stays saved.
+set_sched() {
+    [[ -n $1 ]] && busctl --system call io.github.asimaos.Gaming1 /io/github/asimaos/Gaming1 \
+        io.github.asimaos.Gaming1 Set ssv gaming schedulerNow s "$1" >/dev/null 2>&1
+}
+
+# Signing out or shutting down while a profiled game runs: the power mode and scheduler from before
+# come back too (the power mode is kept across starts, so it would stay otherwise).
+restore() {
+    if [[ -n ${active} ]]; then
+        set_power "${before_power}"
+        set_sched "${before_sched}"
+    fi
+    exit 0
+}
+trap restore TERM INT HUP
+
+while sleep 3; do
+    [[ -d ${dir} ]] || continue
+    now=$(running_profiled)
+    if [[ ${now} != "${active}" ]]; then
+        if [[ -n ${active} ]]; then          # the game ended (or another one started): back first
+            set_power "${before_power}"
+            set_sched "${before_sched}"
+            active=''
+        fi
+        if [[ -n ${now} ]]; then
+            conf=${dir}/${now}.conf
+            power=$(value "${conf}" POWER) sched=$(value "${conf}" SCHEDULER)
+            before_power=$( [[ -n ${power} ]] && power_now ) before_sched=$( [[ -n ${sched} ]] && sched_now )
+            set_power "${power}"
+            set_sched "${sched}"
+            active=${now}
+        fi
+    fi
+done

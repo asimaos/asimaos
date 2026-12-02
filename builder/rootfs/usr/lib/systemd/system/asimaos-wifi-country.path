@@ -1,0 +1,9 @@
+[Unit]
+Description=Asima OS: set the Wi-Fi's country rules again when the time zone changes
+
+[Path]
+PathChanged=/etc/localtime
+Unit=asimaos-wifi-country.service
+
+[Install]
+WantedBy=multi-user.target

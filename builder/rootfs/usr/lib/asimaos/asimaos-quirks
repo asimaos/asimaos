@@ -1,0 +1,52 @@
+#!/usr/bin/bash
+# Asima OS: per-model device fixes, in one place (asimaos-quirks.service, at every start; the
+# references' idea, picked 1 Dec 2026). Each file in /usr/share/asimaos/quirks/*.quirk names the
+# models it is for and what it sets; the files come with the image, so a fix arrives with an update
+# and leaves with it. A fix that doesn't apply (no such setting on this kernel) is only logged.
+#
+#   match KEY=PATTERN …    every pair must fit (glob patterns); KEY: sys_vendor, product_name,
+#                          product_family, product_version, board_vendor, board_name (DMI)
+#   sysfs PATH VALUE       writes VALUE to a file under /sys
+#   module NAME [ARGS…]    loads a kernel module (modprobe)
+set -u
+log() { echo "asimaos-quirks: $*"; }
+dmi() { tr -d '\n' < "/sys/class/dmi/id/$1" 2>/dev/null; }
+
+fits() {  # match line's pairs
+    local pair key pattern value
+    for pair in "$@"; do
+        key=${pair%%=*} pattern=${pair#*=}
+        [[ ${key} =~ ^(sys_vendor|product_name|product_family|product_version|board_vendor|board_name)$ ]] || return 1
+        value=$(dmi "${key}")
+        # shellcheck disable=SC2053  # the pattern is a glob on purpose
+        [[ ${value} == ${pattern} ]] || return 1
+    done
+}
+
+for file in /usr/share/asimaos/quirks/*.quirk; do
+    [[ -f ${file} ]] || continue
+    matched=no
+    while read -r verb rest; do
+        [[ -z ${verb} || ${verb} == \#* ]] && continue
+        if [[ ${verb} == match ]]; then
+            # shellcheck disable=SC2086  # the pairs are words
+            fits ${rest} && matched=yes || matched=no
+            continue
+        fi
+        [[ ${matched} == yes ]] || continue
+        case ${verb} in
+        sysfs)
+            path=${rest%% *} value=${rest#* }
+            [[ ${path} == /sys/* && ${path} != *..* && -w ${path} ]] \
+                && printf '%s' "${value}" > "${path}" && log "${file##*/}: ${path} = ${value}" \
+                || log "${file##*/}: ${path} isn't there on this computer"
+            ;;
+        module)
+            # shellcheck disable=SC2086
+            modprobe ${rest} && log "${file##*/}: module ${rest}" || log "${file##*/}: module ${rest%% *} didn't load"
+            ;;
+        *) log "${file##*/}: unknown line: ${verb}" ;;
+        esac
+    done < "${file}"
+done
+exit 0

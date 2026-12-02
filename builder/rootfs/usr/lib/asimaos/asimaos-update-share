@@ -1,0 +1,16 @@
+#!/usr/bin/bash
+# Asima Maintenance: shares one update file with other Asima OS computers on this network (Stable
+# 1.12, D62), run as a user unit that ends after an hour (asimaos-update-share, started by Asima
+# Maintenance's Versions page).
+# Update files are signed: the other computer checks the file like any other, so the network needs
+# no trust. The file is announced with Avahi (mDNS) and served over HTTP on port 47215, which
+# Shield lets in on home and developer networks only.
+#
+#   asimaos-update-share FILE VERSION
+set -eu
+file=$(realpath -e "$1") version=$2 port=47215
+dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/asimaos-update-share.XXXXXX")
+trap 'rm -rf "${dir}"' EXIT TERM INT
+ln -s "${file}" "${dir}/${file##*/}"
+avahi-publish -s "Asima OS ${version} on $(</proc/sys/kernel/hostname)" _asimaos-update._tcp "${port}" "version=${version}" "file=${file##*/}" &
+python3 -m http.server --bind :: --directory "${dir}" "${port}"
