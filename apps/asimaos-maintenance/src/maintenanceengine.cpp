@@ -166,6 +166,8 @@ void MaintenanceEngine::applyServiceStatus(const QJsonObject &s)
         // A home snapshot is browsable at /home/.snapshots/STAMP; each person opens their own folder.
         const QString folder = update ? QString() : QStringLiteral("/home/.snapshots/%1/%2").arg(o.value("label").toString(), QDir::home().dirName());
         m_snapshots.append(QVariantMap{
+            {"id", o.value("id").toString()},
+            {"keep", o.value("keep").toBool()},
             {"folder", QFileInfo(folder).isDir() ? folder : QString()},
             {"kind", update ? "update" : "daily"},
             {"label", update ? tr("Before updating to %1").arg(o.value("label").toString()) : tr("Snapshot of your files")},
@@ -290,12 +292,12 @@ void MaintenanceEngine::loadDemo()
     });
 
     m_snapshots = {
-        item({{"when", tr("Today, 03:00")}, {"kind", "daily"}, {"folder", QDir::homePath()}, {"label", tr("Daily snapshot")}, {"size", 0.212e9}}),
-        item({{"when", tr("Yesterday, 03:00")}, {"kind", "daily"}, {"folder", QDir::homePath()}, {"label", tr("Daily snapshot")}, {"size", 0.198e9}}),
-        item({{"when", tr("15 Nov, 08:41")}, {"kind", "update"}, {"label", tr("Before updating to 2026.11.15.1")}, {"size", 0.96e9}}),
-        item({{"when", tr("14 Nov, 03:00")}, {"kind", "daily"}, {"folder", QDir::homePath()}, {"label", tr("Daily snapshot")}, {"size", 0.31e9}}),
-        item({{"when", tr("13 Nov, 03:00")}, {"kind", "daily"}, {"folder", QDir::homePath()}, {"label", tr("Daily snapshot")}, {"size", 0.27e9}}),
-        item({{"when", tr("1 Nov, 19:20")}, {"kind", "update"}, {"label", tr("Before updating to 2026.11.01.2")}, {"size", 0.88e9}}),
+        item({{"id", "home/2026-11-17-0300"}, {"when", tr("Today, 03:00")}, {"kind", "daily"}, {"folder", QDir::homePath()}, {"label", tr("Daily snapshot")}, {"size", 0.212e9}}),
+        item({{"id", "home/2026-11-16-0300"}, {"when", tr("Yesterday, 03:00")}, {"kind", "daily"}, {"folder", QDir::homePath()}, {"label", tr("Daily snapshot")}, {"size", 0.198e9}}),
+        item({{"id", "update/2026.11.15.1"}, {"keep", true}, {"when", tr("15 Nov, 08:41")}, {"kind", "update"}, {"label", tr("Before updating to 2026.11.15.1")}, {"size", 0.96e9}}),
+        item({{"id", "home/2026-11-14-0300"}, {"when", tr("14 Nov, 03:00")}, {"kind", "daily"}, {"folder", QDir::homePath()}, {"label", tr("Daily snapshot")}, {"size", 0.31e9}}),
+        item({{"id", "home/2026-11-13-0300"}, {"when", tr("13 Nov, 03:00")}, {"kind", "daily"}, {"folder", QDir::homePath()}, {"label", tr("Daily snapshot")}, {"size", 0.27e9}}),
+        item({{"id", "update/2026.11.01.2"}, {"when", tr("1 Nov, 19:20")}, {"kind", "update"}, {"label", tr("Before updating to 2026.11.01.2")}, {"size", 0.88e9}}),
     };
 
     m_backup = item({
@@ -642,6 +644,56 @@ void MaintenanceEngine::snapshotNow()
             emit toast(tr("Snapshot taken. Your files are kept as they are now."), QStringLiteral("ok"));
             refreshFromService();
         });
+}
+
+void MaintenanceEngine::deleteSnapshot(const QString &id)
+{
+    if (m_demo) {
+        for (qsizetype i = 0; i < m_snapshots.size(); ++i)
+            if (m_snapshots.at(i).toMap().value("id").toString() == id && !m_snapshots.at(i).toMap().value("keep").toBool())
+                m_snapshots.removeAt(i--);
+        emit snapshotsChanged();
+        emit toast(tr("The snapshot is deleted."), QStringLiteral("ok"));
+    } else if (!m_service) {
+        needsService(tr("Deleting a snapshot"));
+    } else {
+        m_service->call(QStringLiteral("DeleteSnapshot"), {id}, [this](const QDBusMessage &) {
+            emit toast(tr("The snapshot is deleted."), QStringLiteral("ok"));
+            refreshFromService();
+        });
+    }
+}
+
+void MaintenanceEngine::cleanUpSnapshots()
+{
+    const auto done = [this](uint gone) {
+        emit toast(gone == 0 ? tr("Nothing to clean up: only the newest snapshots are kept.")
+                             : tr("%n old snapshot(s) deleted.", "", int(gone)),
+                   QStringLiteral("ok"));
+    };
+    if (m_demo) {
+        // The newest snapshot of your files and the newest update's set stay.
+        bool daily = false, update = false;
+        uint gone = 0;
+        for (qsizetype i = 0; i < m_snapshots.size(); ++i) {
+            const QVariantMap s = m_snapshots.at(i).toMap();
+            bool &seen = s.value("kind").toString() == QLatin1String("update") ? update : daily;
+            if (seen) {
+                m_snapshots.removeAt(i--);
+                ++gone;
+            }
+            seen = true;
+        }
+        emit snapshotsChanged();
+        done(gone);
+    } else if (!m_service) {
+        needsService(tr("Cleaning up snapshots"));
+    } else {
+        m_service->call(QStringLiteral("CleanUpSnapshots"), {}, [this, done](const QDBusMessage &reply) {
+            done(reply.arguments().value(0).toUInt());
+            refreshFromService();
+        });
+    }
 }
 
 void MaintenanceEngine::configureBackup(const QString &destination, const QString &password)

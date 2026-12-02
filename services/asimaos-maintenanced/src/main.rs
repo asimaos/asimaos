@@ -121,6 +121,31 @@ impl Maintenance {
         pool.snapshot_home().await.map_err(failed)
     }
 
+    /// Deletes one snapshot: an id from Status's list (`home/<stamp>` or `update/<version>`). The
+    /// set from before the newest update stays: going back after a failed start needs it.
+    async fn delete_snapshot(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &Connection,
+        id: &str,
+    ) -> fdo::Result<()> {
+        self.auth(conn, &header, "io.github.asimaos.maintenance.backup").await?;
+        let pool = snapshots::Pool::open(&self.root, POOL).await.map_err(failed)?;
+        pool.remove(id).await.map_err(failed)
+    }
+
+    /// Clean up: deletes every snapshot but the newest of /home and the set from before the
+    /// newest update. Returns how many went.
+    async fn clean_up_snapshots(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &Connection,
+    ) -> fdo::Result<u32> {
+        self.auth(conn, &header, "io.github.asimaos.maintenance.backup").await?;
+        let pool = snapshots::Pool::open(&self.root, POOL).await.map_err(failed)?;
+        pool.clean_up().await.map(|n| n as u32).map_err(failed)
+    }
+
     /// Sets up the backup (JSON: repository, password) and creates the repository if needed.
     async fn configure_backup(
         &self,

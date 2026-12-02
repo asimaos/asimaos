@@ -135,6 +135,10 @@ public:
 
     Q_INVOKABLE void backupNow();
     Q_INVOKABLE void snapshotNow();
+    // An id from the list (home/<stamp> or update/<version>); "Clean up" keeps only the newest
+    // snapshot of the files and the set from before the newest update.
+    Q_INVOKABLE void deleteSnapshot(const QString &id);
+    Q_INVOKABLE void cleanUpSnapshots();
     // A folder (USB drive, mounted share) or a restic address, and the backup's password.
     Q_INVOKABLE void configureBackup(const QString &destination, const QString &password);
     Q_INVOKABLE void openSnapshots();

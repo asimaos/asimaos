@@ -35,6 +35,21 @@ N=$(call SnapshotNow | cut -d'"' -f8)
 check "a snapshot of /home on request"           '[[ -n $N && $(cat $ROOT/pool/@snapshots/home/$N/asha/notes.txt) == "notes of asha" ]]'
 S=$(call Status)
 check "Status lists the snapshots, the update ones too" '[[ $S == *"home/$N"* && $S == *"update/2026.12.15.1"* ]]'
+# Older ones, as the schedule and an earlier update left them.
+SN=$ROOT/pool/@snapshots
+mkdir -p "$SN/home/2026-01-01-0300" "$SN/data/2026-01-01-0300" "$SN/home/2026-01-02-0300" "$SN/data/2026-01-02-0300" \
+         "$SN/update/2026.12.01.1/home" "$SN/update/2026.12.01.1/var"
+S=$(call Status)
+keep() { grep -o "update/$1[^}]*" <<< "$S" | grep -q 'keep\\":true'; }
+check "…the set from before the newest update is marked to stay" 'keep 2026.12.15.1 && ! keep 2026.12.01.1'
+call DeleteSnapshot s home/2026-01-01-0300 >/dev/null
+check "a snapshot can be deleted, the settings kept with it too" '[[ ! -e $SN/home/2026-01-01-0300 && ! -e $SN/data/2026-01-01-0300 && -d $SN/home/2026-01-02-0300 ]]'
+call DeleteSnapshot s update/2026.12.15.1 >/dev/null 2>&1
+check "…not the set from before the newest update"  '[[ $? -ne 0 && -d $SN/update/2026.12.15.1/home ]]'
+call DeleteSnapshot s home/../../etc >/dev/null 2>&1
+check "…nor anything that isn't a snapshot"         '[[ $? -ne 0 && -d $ROOT/etc/asimaos ]]'
+C=$(call CleanUpSnapshots)
+check "clean up: all but the newest of each kind go" '[[ $C == *"[2]"* && -d $SN/home/$N && ! -e $SN/home/2026-01-02-0300 && ! -e $SN/data/2026-01-02-0300 && ! -e $SN/update/2026.12.01.1 && -d $SN/update/2026.12.15.1/home ]]'
 
 # ── backups (restic): set up, back up, prove a restore
 if command -v restic >/dev/null; then

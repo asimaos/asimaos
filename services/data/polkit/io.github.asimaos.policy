@@ -31,7 +31,7 @@
     <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin</allow_active></defaults>
   </action>
   <action id="io.github.asimaos.maintenance.backup">
-    <description>Take snapshots and set up backups</description>
+    <description>Take and delete snapshots, and set up backups</description>
     <message>Snapshots and backups need your password</message>
     <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
   </action>

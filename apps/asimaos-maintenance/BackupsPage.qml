@@ -79,6 +79,19 @@ DPage {
                 iconName: "camera-photo"
                 onClicked: Backend.snapshotNow()
             },
+            // Frees the space old snapshots hold: the newest of your files and the set from
+            // before the newest update stay.
+            DButton {
+                visible: Backend.snapshots.length > 1
+                text: qsTr("Clean up…")
+                variant: "ghost"
+                iconName: "edit-clear-history"
+                onClicked: page.win.confirm({
+                    title: qsTr("Delete the old snapshots?"),
+                    text: qsTr("Only the newest snapshot of your files and the one from before the newest update stay. The others are deleted for good, and the space they hold is free again."),
+                    icon: "edit-clear-history", tone: "warn", confirmText: qsTr("Clean up")
+                }, () => Backend.cleanUpSnapshots())
+            },
             DButton {
                 text: qsTr("Open in Dolphin")
                 iconName: "folder-open"
@@ -96,7 +109,8 @@ DPage {
                 iconName: modelData.kind === "update" ? "download" : "view-calendar"
                 iconTone: modelData.kind === "update" ? "accent" : "info"
                 title: modelData.label
-                subtitle: modelData.size >= 0 ? modelData.when + " · " + Theme.bytes(modelData.size) : modelData.when
+                subtitle: (modelData.size >= 0 ? modelData.when + " · " + Theme.bytes(modelData.size) : modelData.when)
+                          + (modelData.keep ? " · " + qsTr("kept until the next update") : "")
                 value: modelData.kind === "update" ? qsTr("Before update") : qsTr("Daily")
                 tone: modelData.kind === "update" ? "accent" : "neutral"
                 separator: index < Backend.snapshots.length - 1
@@ -120,6 +134,21 @@ DPage {
                         restoreFolder.currentFolder = "file://" + snapshotRow.modelData.folder
                         restoreFolder.open()
                     }
+                }
+                // The set from before the newest update stays: going back after a failed start
+                // needs it.
+                DButton {
+                    visible: !!snapshotRow.modelData.id && !snapshotRow.modelData.keep
+                    text: qsTr("Delete")
+                    variant: "ghost"
+                    iconName: "edit-delete"
+                    onClicked: page.win.confirm({
+                        title: qsTr("Delete this snapshot?"),
+                        text: snapshotRow.modelData.kind === "update"
+                              ? qsTr("The snapshot from before the update to %1 is deleted for good. Your files and the system stay as they are now.").arg(snapshotRow.modelData.id.split("/")[1])
+                              : qsTr("The snapshot of %1 is deleted for good, with the settings kept with it. Your files stay as they are now.").arg(snapshotRow.modelData.when),
+                        icon: "edit-delete", tone: "warn", confirmText: qsTr("Delete")
+                    }, () => Backend.deleteSnapshot(snapshotRow.modelData.id))
                 }
             }
         }

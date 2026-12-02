@@ -11,6 +11,10 @@
 //! @snapshots/update/<version>/{home,data,var,root}   before every update: the last 2 updates
 //! ```
 //!
+//! In Asima Maintenance people can also delete one, or clean up all but the newest; the set from
+//! before the newest update always stays, because going back after a failed start uses it
+//! (asimaos-early-mount).
+//!
 //! People browse the home snapshots read-only at `/home/.snapshots` (set up by asimaos-early-mount);
 //! each person can open only their own folder there, because the snapshot keeps its permissions.
 //! A service reaches the subvolumes through the pool's top level, mounted in its private mount
@@ -42,6 +46,12 @@ pub fn stamp_now() -> String {
 /// `YYYY-MM-DD-HHMM` → days since 1970-01-01.
 fn stamp_days(s: &str) -> Option<i64> {
     crate::parse_date(s.get(..10)?)
+}
+
+/// A snapshot's name as `stamp_now` writes it: `YYYY-MM-DD-HHMM`.
+fn valid_stamp(s: &str) -> bool {
+    s.len() == 15
+        && s.bytes().enumerate().all(|(i, b)| if matches!(i, 4 | 7 | 10) { b == b'-' } else { b.is_ascii_digit() })
 }
 
 impl Pool {
@@ -105,6 +115,34 @@ impl Pool {
         v
     }
 
+    /// The sets taken before updates, oldest first.
+    fn update_sets(&self) -> Vec<String> {
+        let mut sets = Self::names(&self.snapshots().join("update"));
+        sets.sort_by(|a, b| crate::version::compare(a, b).unwrap_or(std::cmp::Ordering::Equal));
+        sets
+    }
+
+    /// One set from before an update: its /home, settings, /var and system parts.
+    async fn delete_update(&self, version: &str) -> Result<()> {
+        let dir = self.snapshots().join("update").join(version);
+        for part in Self::names(&dir) {
+            self.delete(&dir.join(part)).await?;
+        }
+        let _ = fs::remove_dir(&dir);
+        Ok(())
+    }
+
+    /// One /home snapshot, with the settings and accounts taken with it.
+    async fn delete_home(&self, stamp: &str) -> Result<()> {
+        for kind in ["home", "data"] {
+            let path = self.snapshots().join(kind).join(stamp);
+            if path.exists() {
+                self.delete(&path).await?;
+            }
+        }
+        Ok(())
+    }
+
     /// Before writing `version`: read-only snapshots of the user files and the system state.
     pub async fn before_update(&self, version: &str) -> Result<()> {
         let dir = self.snapshots().join("update").join(version);
@@ -117,15 +155,9 @@ impl Pool {
                 self.snapshot(sub, &dir.join(name)).await?;
             }
         }
-        let all = Self::names(&self.snapshots().join("update"));
-        let mut sets: Vec<String> = all;
-        sets.sort_by(|a, b| crate::version::compare(a, b).unwrap_or(std::cmp::Ordering::Equal));
-        while sets.len() > KEEP_UPDATES {
-            let old = self.snapshots().join("update").join(sets.remove(0));
-            for part in Self::names(&old) {
-                self.delete(&old.join(part)).await?;
-            }
-            let _ = fs::remove_dir(&old);
+        let sets = self.update_sets();
+        for old in &sets[..sets.len().saturating_sub(KEEP_UPDATES)] {
+            self.delete_update(old).await?;
         }
         Ok(())
     }
@@ -152,6 +184,46 @@ impl Pool {
         Ok(name)
     }
 
+    /// Deletes the snapshot the person picked: `home/<stamp>` (with the settings taken with it)
+    /// or `update/<version>`. The set from before the newest update stays.
+    pub async fn remove(&self, id: &str) -> Result<()> {
+        match id.split_once('/') {
+            Some(("home", stamp)) if valid_stamp(stamp) && self.snapshots().join("home").join(stamp).is_dir() => {
+                self.delete_home(stamp).await
+            }
+            Some(("update", v)) if crate::version::valid(v) && self.snapshots().join("update").join(v).is_dir() => {
+                anyhow::ensure!(
+                    self.update_sets().last().map(String::as_str) != Some(v),
+                    "The snapshot from before the newest update stays: going back after a failed start needs it"
+                );
+                self.delete_update(v).await
+            }
+            _ => anyhow::bail!("There is no snapshot {id}"),
+        }
+    }
+
+    /// Clean up: every snapshot goes but the newest of /home (with its settings) and the set from
+    /// before the newest update. Returns how many went.
+    pub async fn clean_up(&self) -> Result<usize> {
+        let homes = Self::names(&self.snapshots().join("home"));
+        let (old, newest) = homes.split_at(homes.len().saturating_sub(1));
+        for stamp in old {
+            self.delete_home(stamp).await?;
+        }
+        // Settings taken without a /home snapshot beside them.
+        for stamp in Self::names(&self.snapshots().join("data")) {
+            if newest.first() != Some(&stamp) {
+                self.delete(&self.snapshots().join("data").join(&stamp)).await?;
+            }
+        }
+        let sets = self.update_sets();
+        let old_sets = &sets[..sets.len().saturating_sub(1)];
+        for v in old_sets {
+            self.delete_update(v).await?;
+        }
+        Ok(old.len() + old_sets.len())
+    }
+
     /// Days since the newest /home snapshot (None: there is none yet).
     pub fn days_since_newest(&self) -> Option<i64> {
         Self::names(&self.snapshots().join("home")).last().and_then(|n| stamp_days(n)).map(|d| crate::today() - d)
@@ -164,8 +236,11 @@ impl Pool {
             let settings = self.snapshots().join("data").join(&n).is_dir();
             out.push(json!({ "id": format!("home/{n}"), "kind": "daily", "label": n, "when": n, "size": -1, "settings": settings }));
         }
-        for v in Self::names(&self.snapshots().join("update")).into_iter().rev() {
-            out.push(json!({ "id": format!("update/{v}"), "kind": "update", "label": v, "when": v, "size": -1 }));
+        // "keep": the set from before the newest update, which can't be deleted.
+        let sets = self.update_sets();
+        for (i, v) in sets.iter().enumerate().rev() {
+            let keep = i + 1 == sets.len();
+            out.push(json!({ "id": format!("update/{v}"), "kind": "update", "label": v, "when": v, "size": -1, "keep": keep }));
         }
         out
     }
