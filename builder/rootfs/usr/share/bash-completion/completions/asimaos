@@ -1,0 +1,53 @@
+# Tab completion for the asimaos command (/usr/bin/asimaos). The versions and snapshot IDs come
+# from Asima Maintenance's service, which answers without a password.
+_asimaos_status() {
+    busctl --json=short --timeout=5 call io.github.asimaos.Maintenance1 /io/github/asimaos/Maintenance1 \
+        io.github.asimaos.Maintenance1 Status 2>/dev/null | jq -r ".data[0] | fromjson | $1" 2>/dev/null
+}
+
+_asimaos() {
+    local cur=${COMP_WORDS[COMP_CWORD]} cmd=${COMP_WORDS[1]:-} sub=${COMP_WORDS[2]:-}
+    COMPREPLY=()
+    if (( COMP_CWORD == 1 )); then
+        COMPREPLY=($(compgen -W "status version update reinstall versions use health snapshot snapshots backup report shield usb help" -- "${cur}"))
+        return
+    fi
+    case ${cmd} in
+    status)
+        (( COMP_CWORD == 2 )) && COMPREPLY=($(compgen -W "--json" -- "${cur}"))
+        ;;
+    update|reinstall)
+        (( COMP_CWORD == 2 )) && { compopt -o filenames; COMPREPLY=($(compgen -f -X '!*.aosupd' -- "${cur}") $(compgen -d -- "${cur}")); }
+        ;;
+    use)
+        if (( COMP_CWORD == 2 )); then
+            COMPREPLY=($(compgen -W "$(_asimaos_status '.versions[]?.version')" -- "${cur}"))
+        elif (( COMP_CWORD == 3 )); then
+            COMPREPLY=($(compgen -W "--once" -- "${cur}"))
+        fi
+        ;;
+    snapshots)
+        if (( COMP_CWORD == 2 )); then
+            COMPREPLY=($(compgen -W "daily weekly monthly off delete clean" -- "${cur}"))
+        elif (( COMP_CWORD == 3 )) && [[ ${sub} == delete ]]; then
+            COMPREPLY=($(compgen -W "$(_asimaos_status '.snapshots[]? | select(.keep != true) | .id')" -- "${cur}"))
+        fi
+        ;;
+    shield)
+        (( COMP_CWORD == 2 )) && COMPREPLY=($(compgen -W "public home developer open" -- "${cur}"))
+        ;;
+    report)
+        (( COMP_CWORD == 2 )) && { compopt -o filenames; COMPREPLY=($(compgen -f -- "${cur}")); }
+        ;;
+    usb)
+        if (( COMP_CWORD == 2 )); then
+            COMPREPLY=($(compgen -W "list write" -- "${cur}"))
+        elif [[ ${sub} == write ]] && (( COMP_CWORD == 3 )); then
+            compopt -o filenames; COMPREPLY=($(compgen -f -X '!*.iso' -- "${cur}") $(compgen -d -- "${cur}"))
+        elif [[ ${sub} == write ]] && (( COMP_CWORD == 4 )); then
+            COMPREPLY=($(compgen -W "$(lsblk -dnrpo NAME,RM,TRAN | awk '$2 == 1 || $3 == "usb" { print $1 }')" -- "${cur}"))
+        fi
+        ;;
+    esac
+}
+complete -F _asimaos asimaos

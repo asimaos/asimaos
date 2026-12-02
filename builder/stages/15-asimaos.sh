@@ -318,10 +318,11 @@ printf '  root: %s\n' "${SUID[@]}"
 find "${ROOT}/usr" -xdev -type f -perm -2000 -printf '  group only: /usr/%P\n' | sort
 (( ${#SUID[@]} <= 13 )) || die "${#SUID[@]} programs get root rights by themselves (at most 13 expected)"
 
-step "Disk guard: these tools ask first when they point at the Asima OS disk"
+step "Disk guard: these tools ask first when they point at the Asima OS disk or the system's folders"
 mkdir -p "${ROOT}/usr/local/bin"
-for t in rm dd cryptsetup wipefs blkdiscard mkswap mkfs mkfs.btrfs mkfs.ext2 mkfs.ext3 mkfs.ext4 mkfs.fat \
-         mkfs.vfat mkfs.msdos mkfs.exfat mkfs.ntfs mkfs.xfs mkfs.f2fs sfdisk sgdisk fdisk cfdisk parted; do
+for t in rm chmod chown chgrp dd shred cryptsetup wipefs blkdiscard nvme hdparm mkswap mkfs mke2fs mkdosfs \
+         mkntfs mkexfatfs mkfs.btrfs mkfs.bcachefs mkfs.ext2 mkfs.ext3 mkfs.ext4 mkfs.fat mkfs.vfat mkfs.msdos \
+         mkfs.exfat mkfs.ntfs mkfs.xfs mkfs.f2fs sfdisk sgdisk gdisk cgdisk fdisk cfdisk parted; do
     [[ -x ${ROOT}/usr/bin/${t} ]] && ln -sfn /usr/lib/asimaos/asimaos-guard "${ROOT}/usr/local/bin/${t}"
 done
 ls "${ROOT}/usr/local/bin" | tr '\n' ' '; echo

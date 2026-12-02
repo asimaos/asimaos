@@ -1,15 +1,23 @@
 #!/usr/bin/bash
-# Asima OS disk guard. It stands in front of the tools that can destroy a disk in one
-# line (/usr/local/bin/<tool> → this script) and steps in only when they point at this computer's
-# Asima OS disk, or when rm -r points at a top-level folder of the system:
+# Asima OS disk guard. It stands in front of the tools that can destroy a disk or the system in
+# one line (/usr/local/bin/<tool> → this script, made in builder/stages/15-asimaos.sh) and steps in
+# only when they point at this computer's Asima OS disk or at the system's own folders:
 #
-#   mkfs, mkfs.*, mkswap, wipefs, blkdiscard, dd of=…, sfdisk, sgdisk, fdisk, cryptsetup erase|format
-#   rm -r /, /home, /etc, /var, /root, /nix, /usr …
+#   mkfs, mkfs.*, mke2fs, mkswap, wipefs, blkdiscard, shred, dd of=…, the partition editors
+#   (fdisk, cfdisk, sfdisk, gdisk, cgdisk, sgdisk, parted), cryptsetup erase|format|…,
+#   nvme format|sanitize|delete-ns|write-zeroes, hdparm --security-erase|--trim-sector-ranges|…
+#   rm -r of /, /home, a person's whole home folder, /etc, /var, /usr, Asima OS's own folders …
+#   chmod -R, chown -R, chgrp -R of those folders (not of a home folder)
 #
 # Then it shows what would be destroyed and asks for the last 4 characters of the disk's serial
-# number. USB sticks and other disks work as usual. Without a person at the keyboard it refuses.
-# Switch it off for one command with ASIMAOS_GUARD=off, or for good with GUARD=off in
-# /etc/asimaos/guard.conf.
+# number (or the word ERASE when there is none, or for folders). USB sticks and other disks work
+# as usual. Without a person at the keyboard it refuses. Each refusal, stop and go-ahead is noted
+# in the journal (journalctl -t asimaos-guard). Switch it off for one command with
+# ASIMAOS_GUARD=off, or for good with GUARD=off in /etc/asimaos/guard.conf.
+#
+# Its limit: it guards commands typed in a terminal (and sudo, which keeps /usr/local/bin first).
+# pkexec, scripts that call /usr/bin/<tool> directly, and the partition apps (which ask by
+# themselves) go past it.
 set -uo pipefail
 
 name=${0##*/}
@@ -25,6 +33,8 @@ off() {
 }
 off && exec "${real}" "$@"
 
+note() { logger -t asimaos-guard -- "$*" 2>/dev/null || true; }
+
 # The Asima OS disk: every disk that holds the ESP or the pool, with all its partitions and the
 # devices on top of them (the opened encrypted pool).
 system_devices() {
@@ -37,33 +47,40 @@ system_devices() {
 }
 
 ask() {  # WHAT (a sentence), DEVICE-OR-EMPTY
-    local disk serial want typed
+    local disk="" serial="" want typed
     if [[ ! -t 0 || ! -t 2 ]]; then
+        note "refused, no one at the keyboard: ${name} — $1"
         echo "asimaos-guard: refused: $1" >&2
         echo "asimaos-guard: this needs a person at the keyboard (or ASIMAOS_GUARD=off for this command)." >&2
         exit 1
     fi
     {
         echo
-        echo "  Asima OS disk guard"
+        echo "  ── Asima OS disk guard ──"
         echo "  ${1}"
         if [[ -n ${2:-} ]]; then
             disk=$(lsblk -ndo PKNAME "$2" 2>/dev/null); disk=${disk:-${2#/dev/}}
             echo
-            lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,MODEL "/dev/${disk}" 2>/dev/null | sed 's/^/    /'
+            lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS,MODEL "/dev/${disk}" 2>/dev/null | sed 's/^/    /'
             serial=$(lsblk -ndo SERIAL "/dev/${disk}" 2>/dev/null | tr -d ' ')
         fi
         echo
+        echo "  This can't be undone. Press Enter or Ctrl+C to stop; nothing changes then."
     } >&2
     want=${serial:+${serial: -4}}
     want=${want:-ERASE}
     if [[ ${want} == ERASE ]]; then
-        printf '  Type ERASE to go on (anything else stops): ' >&2
+        printf '  Type ERASE to go on: ' >&2
     else
         printf '  Type the last 4 characters of the disk'"'"'s serial number to go on: ' >&2
     fi
     read -r typed </dev/tty || typed=""
-    [[ ${typed} == "${want}" ]] || { echo "  Stopped. Nothing was changed." >&2; exit 1; }
+    if [[ ${typed} != "${want}" ]]; then
+        note "stopped by the person: ${name} — $1"
+        echo "  Stopped. Nothing was changed." >&2
+        exit 1
+    fi
+    note "went ahead after the person confirmed: ${name} — $1"
 }
 
 PROTECTED=()
@@ -71,37 +88,79 @@ LOOKED=no
 protected_dev() {  # PATH → 0 if it is (on) the Asima OS disk
     local r d
     r=$(readlink -f -- "$1" 2>/dev/null) || return 1
-    [[ -b ${r} ]] || return 1
-    # Only now, for a block device: rm and dd of a file never pay for the disk lookup.
     [[ ${LOOKED} == yes ]] || { mapfile -t PROTECTED < <(system_devices); LOOKED=yes; }
+    # An NVMe controller (/dev/nvme0, a character device): protected when one of its namespaces is.
+    if [[ -c ${r} && ${r} =~ ^/dev/nvme[0-9]+$ ]]; then
+        for d in "${PROTECTED[@]}"; do [[ ${d} == "${r}n"* ]] && return 0; done
+        return 1
+    fi
+    # Only now, for a block device: rm and dd of a file never pay for the disk lookup.
+    [[ -b ${r} ]] || return 1
     for d in "${PROTECTED[@]}"; do
         [[ $(readlink -f "${d}") == "${r}" ]] && return 0
     done
     return 1
 }
 
-case ${name} in
-rm)
-    recursive=no
+# The folders whose loss (rm -r) or whose owners and permissions (chmod/chown -R) break the
+# system or take everyone's files; with "homes", each person's whole home folder too (for rm:
+# chown -R of one's own home is a usual repair).
+protected_dir() {  # PATH [homes] → 0 if it is one of them
+    local r
+    r=$(readlink -m -- "$1")
+    case ${r} in
+        /|/home|/etc|/var|/root|/nix|/usr|/boot|/efi|/opt|/srv|/run|/run/initramfs|/run/initramfs/*) return 0 ;;
+        /etc/asimaos|/etc/ssh|/etc/NetworkManager|/etc/polkit-1|/etc/sudoers.d) return 0 ;;
+        /var/lib|/var/lib/asimaos|/var/lib/flatpak|/var/lib/containers|/var/lib/libvirt|/var/lib/systemd) return 0 ;;
+        /home/.snapshots) return 0 ;;
+        /home/*) [[ ${2:-} == homes && ${r#/home/} != */* ]] && return 0 ;;
+    esac
+    return 1
+}
+
+# The paths among the arguments (after the options; everything after "--").
+paths() {
+    local a opts=yes
+    for a in "$@"; do
+        if [[ ${opts} == yes && ${a} == -- ]]; then opts=no; continue; fi
+        [[ ${opts} == yes && ${a} == -* ]] && continue
+        printf '%s\n' "${a}"
+    done
+}
+
+recursive() {  # ARGS → 0 if -r/-R/--recursive is among the options
+    local a
     for a in "$@"; do
         case ${a} in
-            --) break ;;
-            --recursive|-r|-R) recursive=yes ;;
+            --) return 1 ;;
+            --recursive) return 0 ;;
             --*) ;;
-            -*) [[ ${a} == *[rR]* ]] && recursive=yes ;;
+            -*) [[ ${a} == *[rR]* ]] && return 0 ;;
         esac
     done
-    if [[ ${recursive} == yes ]]; then
-        hits=()
-        for a in "$@"; do
-            [[ ${a} == -* ]] && continue
-            r=$(readlink -m -- "${a}")
-            case ${r} in
-                /|/home|/etc|/var|/root|/nix|/usr|/boot|/run|/run/initramfs|/run/initramfs/*|/var/lib|/var/lib/flatpak|/var/lib/containers|/var/lib/libvirt)
-                    hits+=("${r}") ;;
-            esac
-        done
-        (( ${#hits[@]} == 0 )) || ask "rm would delete ${hits[*]}: the system, its settings or everyone's files." ""
+    return 1
+}
+
+dir_hits() {  # homes|system ARGS → the protected folders among the paths, space-separated
+    local p kind=$1 hits=()
+    shift
+    while IFS= read -r p; do
+        protected_dir "${p}" "${kind}" && hits+=("$(readlink -m -- "${p}")")
+    done < <(paths "$@")
+    echo "${hits[*]}"
+}
+
+case ${name} in
+rm)
+    if recursive "$@"; then
+        hits=$(dir_hits homes "$@")
+        [[ -z ${hits} ]] || ask "rm would delete ${hits}: the system, its settings or people's files." ""
+    fi
+    ;;
+chmod|chown|chgrp)
+    if recursive "$@"; then
+        hits=$(dir_hits system "$@")
+        [[ -z ${hits} ]] || ask "${name} -R would change every file in ${hits}: the system and its apps may stop working." ""
     fi
     ;;
 dd)
@@ -112,19 +171,41 @@ dd)
 cryptsetup)
     destructive=no
     for a in "$@"; do
-        case ${a} in erase|luksErase|luksFormat|format|reencrypt|luksKillSlot|repair) destructive=yes ;; esac
+        case ${a} in erase|luksErase|luksFormat|format|reencrypt|luksKillSlot|repair|convert) destructive=yes ;; esac
     done
     if [[ ${destructive} == yes ]]; then
-        for a in "$@"; do
+        while IFS= read -r a; do
             protected_dev "${a}" && ask "cryptsetup would destroy the keys of ${a}: the Asima OS disk could never be opened again." "${a}"
-        done
+        done < <(paths "$@")
+    fi
+    ;;
+nvme)
+    case ${1:-} in
+        format|sanitize|delete-ns|write-zeroes|write-uncor)
+            while IFS= read -r a; do
+                if protected_dev "${a}"; then
+                    dev=${a}; [[ -c $(readlink -f "${a}") ]] && dev=$(printf '%s\n' "${PROTECTED[@]}" | grep -m1 "^$(readlink -f "${a}")n")
+                    ask "nvme ${1} would erase ${a}, the Asima OS disk." "${dev}"
+                fi
+            done < <(paths "${@:2}")
+            ;;
+    esac
+    ;;
+hdparm)
+    destructive=no
+    for a in "$@"; do
+        case ${a} in --security-erase*|--trim-sector-ranges*|--write-sector|--make-bad-sector|--dco-restore|--security-set-pass) destructive=yes ;; esac
+    done
+    if [[ ${destructive} == yes ]]; then
+        while IFS= read -r a; do
+            [[ ${a} == /dev/* ]] && protected_dev "${a}" && ask "hdparm would erase or damage ${a}, the Asima OS disk." "${a}"
+        done < <(paths "$@")
     fi
     ;;
 *)
-    for a in "$@"; do
-        [[ ${a} == -* ]] && continue
+    while IFS= read -r a; do
         protected_dev "${a}" && ask "${name} would destroy what is on ${a}, part of the Asima OS disk." "${a}"
-    done
+    done < <(paths "$@")
     ;;
 esac
 exec "${real}" "$@"
