@@ -1,0 +1,21 @@
+#%PAM-1.0
+# Asima OS: the lock screen's Fingerprint button (Plasma's kde-fingerprint service), as Arch ships it,
+# with one rule more (asimaos-official, 10 December 2026): never right after a start. Until the person has
+# signed in once since the computer started (the password, at the login screen), and while Asima OS
+# Manager's "Unlocking the screen" is off, the finger opens nothing (pam_asimaos_face
+# use=fingerprint). The button shows only for a person with a finger set up
+# (asimaos-lock-screen-buttons writes their kscreenlockerrc).
+
+auth       required     pam_shells.so
+auth       requisite    pam_nologin.so
+auth       requisite    pam_faillock.so         preauth
+auth       requisite    pam_asimaos_face.so      use=fingerprint
+auth       required     pam_fprintd.so
+auth       optional     pam_permit.so
+auth       required     pam_env.so
+
+account    include      system-local-login
+
+password   required     pam_deny.so
+
+session    include      system-local-login

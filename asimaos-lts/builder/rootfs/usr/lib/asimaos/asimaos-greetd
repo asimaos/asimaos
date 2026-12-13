@@ -1,0 +1,46 @@
+#!/usr/bin/bash
+# Asima OS Cosmic LTS: COSMIC's login screen (greetd; cosmic-greeter.service runs this, through
+# cosmic-greeter.service.d/asimaos-setup.conf), with a copy of its configuration in /run (COSMIC's
+# own in /etc stays as it ships):
+# - its own PAM service, cosmic-greeter (/etc/pam.d/cosmic-greeter: face sign-in, then the
+#   password), in place of the general "login" that Arch's package uses, which text consoles and
+#   COSMIC's lock screen share;
+# - a one-time sign-in (greetd's initial_session, only when it starts) for the sign-ins Asima OS's
+#   login manager reads from /etc/plasmalogin.conf.d (here they are only signs):
+#     80-asimaos-setup.conf          the first start's set-up, until it is done (D59)
+#     91-asimaos-game-mode-now.conf  Asima Gaming → Switch to game mode, once (asimaos-gamingd starts
+#                                    this login screen again right after writing it)
+#     90-asimaos-game-mode.conf      Asima Gaming → Start in game mode, at every start (D55)
+set -u
+export PATH=/usr/bin   # the real tools: Asima OS's own programs never go through the disk guard (asimaos-guard)
+CONF=/etc/greetd/cosmic-greeter.toml
+SIGNS=/etc/plasmalogin.conf.d
+RUN=/run/asimaos/greetd.toml
+user="" command=""
+if [[ -f ${SIGNS}/80-asimaos-setup.conf ]] && id -u asimaos-setup >/dev/null 2>&1; then
+    user=asimaos-setup command=/usr/lib/asimaos/asimaos-setup-session
+else
+    for f in "${SIGNS}/91-asimaos-game-mode-now.conf" "${SIGNS}/90-asimaos-game-mode.conf"; do
+        u=$(sed -n 's/^User=//p' "${f}" 2>/dev/null | head -n1)
+        if [[ ${u} =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] && id -u "${u}" >/dev/null 2>&1; then
+            user=${u} command=/usr/lib/asimaos/asimaos-game-session
+            break
+        fi
+    done
+fi
+install -d -m 0755 /run/asimaos
+{
+    if grep -q '^service[[:space:]]*=' "${CONF}"; then
+        sed 's/^service[[:space:]]*=.*/service = "cosmic-greeter"/' "${CONF}"
+    elif grep -q '^\[general\]' "${CONF}"; then
+        sed 's/^\[general\]$/[general]\nservice = "cosmic-greeter"/' "${CONF}"
+    else
+        cat "${CONF}"
+        printf '\n[general]\nservice = "cosmic-greeter"\n'
+    fi
+    if [[ -n ${user} ]] && ! grep -q '^\[initial_session\]' "${CONF}"; then
+        printf '\n# Asima OS: signed in by itself this once (asimaos-greetd).\n'
+        printf '[initial_session]\ncommand = "%s"\nuser = "%s"\n' "${command}" "${user}"
+    fi
+} > "${RUN}"
+exec greetd --config "${RUN}"

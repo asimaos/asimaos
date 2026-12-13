@@ -1,0 +1,15 @@
+[Unit]
+Description=Asima Gaming: each game's own power mode and scheduler while it runs
+Documentation=file:///usr/lib/asimaos/asimaos-game-profiles
+PartOf=graphical-session.target
+After=graphical-session.target
+# Only for people who made a profile; Asima Gaming starts it with the first one.
+ConditionPathExistsGlob=%h/.config/asimaos-gaming/profiles/*.conf
+
+[Service]
+ExecStart=/usr/lib/asimaos/asimaos-game-profiles
+Restart=on-failure
+Nice=10
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,18 @@
+[Unit]
+Description=Reset settings (Asima OS Manager): the person's desktop and app settings back to the defaults
+Documentation=file:///usr/share/doc/asimaos/DESIGN.md
+# Scheduled in Asima OS Manager → System changes; the initramfs has reset /etc just before.
+# Runs before anyone signs in, so no desktop is using the files it moves. Its list of people is in
+# @data, mounted for this service alone (asimaos-pool, D73); without one it does nothing.
+ConditionPathIsDirectory=/run/initramfs/slots
+RequiresMountsFor=/home
+After=systemd-user-sessions.service
+Before=display-manager.service plasmalogin.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/asimaos/asimaos-pool /usr/lib/asimaos/asimaos-reset-settings users /run/initramfs/data/flags/reset-settings
+PrivateMounts=yes
+
+[Install]
+WantedBy=multi-user.target

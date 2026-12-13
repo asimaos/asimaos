@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Setup Asima: a checklist being ticked on the Asima Blue tile -->
+  <defs>
+    <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="64" y2="64">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset="0.55" stop-color="#2F80ED"/>
+      <stop offset="1" stop-color="#1E3FAE"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#sky)"/>
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="4.5">
+    <path d="M13 22 L18.5 27.5 L27 18"/>
+    <path d="M34 23 H51"/>
+    <path d="M13 39 L18.5 44.5 L27 35"/>
+    <path d="M34 40 H51"/>
+  </g>
+</svg>

@@ -1,0 +1,17 @@
+# Asima OS Cosmic LTS (Arch, COSMIC): this edition's own part of asimaos-early-mount,
+# which reads it in the start-up image (mkinitcpio's asimaos hook carries it). Sourced, never run.
+
+# The name in this edition's Secure Boot certificate (stage 15): the kernel is locked down only
+# where it is approved.
+SECUREBOOT_NAME='Asima OS Cosmic LTS Secure Boot'
+
+live_session_desktop() {  # <upper dir of /etc> <the live account's home>
+    local up=$1 home=$2
+    # COSMIC's login screen signs "live" in by itself once: greetd's initial_session, added to the
+    # image's own configuration (asimaos-greetd runs greetd with a copy of it).
+    mkdir -p "${up}/greetd"
+    { cat /sysroot/usr/share/factory/etc/greetd/cosmic-greeter.toml 2>/dev/null
+      printf '\n[initial_session]\ncommand = "start-cosmic"\nuser = "live"\n'; } > "${up}/greetd/cosmic-greeter.toml"
+    # libvirt's factory definitions (D53: on installed systems they live in @vm).
+    mkdir -p "${up}/libvirt" && cp -a /sysroot/usr/share/asimaos/libvirt-definitions/. "${up}/libvirt/" 2>/dev/null || true
+}

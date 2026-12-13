@@ -1,0 +1,659 @@
+#!/usr/bin/bash
+# Asima OS disk guard: the friendly front of the guard (asimaos-internal/notes/guard.md, layer 4).
+# It stands in front of the tools that can destroy the system in one line (/usr/local/bin/<tool> →
+# this script, made in builder/stages/15-asimaos.sh) and steps in only when they point at the
+# running system's own disk, its start-up or its sign-in:
+#
+#   - asimaos-official's rule (10 December 2026): the running system never changes its own disk: its
+#     partitions, file systems, encryption keys, OS images and start-up. Refused outright, with
+#     where to do it instead (Asima Rescue, the USB stick, Asima OS Manager). Disks are known by
+#     their device numbers, so another name for the same disk (a link, a node made with mknod, a
+#     loop or device-mapper device on it, an NVMe or SCSI pass-through node) is the same disk.
+#   - What makes signing in or administering impossible: the account and login files, the last
+#     administrator, the units the start-up needs. Refused outright; the usual tools (passwd,
+#     useradd, Asima OS Manager) still change accounts.
+#   - Deleting a whole folder of the system's settings or data (as root), or a person's whole home
+#     folder: asked first (the word ERASE, typed by a person at the keyboard).
+#
+# There is no off switch: no variable, no file. Asima OS's own programs never come here: system
+# services run with PATH=/usr/bin (/usr/lib/systemd/system.conf.d/20-asimaos-guard.conf), Asima OS's
+# scripts set it, and its apps' privileged helpers run through pkexec, whose PATH has no
+# /usr/local/bin (asimaos-official, 11 December 2026: the guard never blocks the updater or the apps).
+# What makes the rule hold against programs that call /usr/bin/<tool> directly is the kernel's
+# part (bdev_allow_write_mounted=0, stage 50) and the OS's areas not being mounted while it runs.
+# Every refusal, stop and go-ahead is in the journal (journalctl -t asimaos-guard).
+set -uo pipefail
+
+name=${0##*/}
+real=/usr/bin/${name}
+[[ -x ${real} ]] || { echo "asimaos-guard: ${name} is not installed" >&2; exit 127; }
+
+# Without root nothing here can be destroyed, except one's own files (rm -r of one's whole home
+# folder is asked first) and what systemctl asks the administrator's password for (mask, disable).
+if (( EUID != 0 )); then
+    case ${name} in
+        rm|systemctl) ;;
+        *) exec "${real}" "$@" ;;
+    esac
+fi
+
+note() { logger -t asimaos-guard -- "$*" 2>/dev/null || true; }
+
+# Refused outright: what it would do, and where to do it instead.
+refuse() {  # WHAT [WHERE-INSTEAD]
+    note "refused (uid ${EUID}): ${1}"
+    {
+        echo
+        echo "  ── Asima OS disk guard: refused ──"
+        echo "  ${1}"
+        echo "  The running system never changes its own disk, its start-up or its sign-in."
+        [[ -n ${2:-} ]] && echo "  ${2}"
+        echo "  Nothing was changed."
+        echo
+    } >&2
+    exit 1
+}
+RESCUE="Use Asima Rescue (in the start menu: hold Space while the computer starts) or the Asima OS USB stick."
+KEYS="Disk keys are changed in Asima OS Manager → Security (they apply at the next start), or in Asima Rescue."
+ADMIN="Make another administrator first."
+
+# Asked first: the word ERASE, typed by a person at the keyboard.
+ask() {  # WHAT
+    local typed
+    if [[ ! -t 0 || ! -t 2 ]]; then
+        note "refused, no one at the keyboard: ${1}"
+        echo "asimaos-guard: refused: $1" >&2
+        echo "asimaos-guard: this needs a person at the keyboard to type ERASE." >&2
+        exit 1
+    fi
+    {
+        echo
+        echo "  ── Asima OS disk guard ──"
+        echo "  ${1}"
+        echo
+        echo "  This can't be undone. Press Enter or Ctrl+C to stop; nothing changes then."
+    } >&2
+    printf '  Type ERASE to go on: ' >&2
+    read -r typed </dev/tty || typed=""
+    if [[ ${typed} != ERASE ]]; then
+        note "stopped by the person: ${1}"
+        echo "  Stopped. Nothing was changed." >&2
+        exit 1
+    fi
+    note "went ahead after the person confirmed: ${1}"
+}
+
+# ───────────────────────────────────────────────────────────── the arguments
+
+# The arguments that aren't options (everything after "--" too).
+paths() {
+    local a opts=yes
+    for a in "$@"; do
+        if [[ ${opts} == yes && ${a} == -- ]]; then opts=no; continue; fi
+        [[ ${opts} == yes && ${a} == -* ]] && continue
+        printf '%s\n' "${a}"
+    done
+}
+
+# A long option (--name, --name=…) or a short one, alone or among others (-a, -af, -fa).
+has_opt() {  # OPTION ARGS
+    local want=$1 a
+    shift
+    for a in "$@"; do
+        [[ ${a} == -- ]] && return 1
+        if [[ ${want} == --* ]]; then
+            [[ ${a} == "${want}" || ${a} == "${want}="* ]] && return 0
+        elif [[ ${a} == -[!-]* ]]; then
+            [[ ${a:1} == *"${want:1}"* ]] && return 0
+        fi
+    done
+    return 1
+}
+
+# The value given to an option (-x VALUE, -xVALUE, --long VALUE, --long=VALUE).
+opt_value() {  # SHORT LONG ARGS
+    local short=$1 long=$2 a prev=""
+    shift 2
+    for a in "$@"; do
+        if [[ -n ${prev} && ( ${prev} == "${short}" || ${prev} == "${long}" ) ]]; then printf '%s\n' "${a}"; return 0; fi
+        [[ -n ${long} && ${a} == "${long}="* ]] && { printf '%s\n' "${a#*=}"; return 0; }
+        [[ -n ${short} && ${a} == "${short}"?* ]] && { printf '%s\n' "${a#"${short}"}"; return 0; }
+        prev=${a}
+    done
+    return 1
+}
+
+recursive() { has_opt -r "$@" || has_opt -R "$@" || has_opt --recursive "$@"; }
+
+# ───────────────────────────────────────────────────────────── the running system's devices
+
+# The disks the running system lives on: the one its pool is on (where /var comes from), the one
+# it started from (the ESP named in LoaderDevicePartUUID) and, in the live session, the USB stick or
+# DVD. Protected: every partition of them, every device stacked on them (the opened pool), and the
+# chain under /usr (its verity device and loop device). As device numbers ("MAJ:MIN").
+PROTECTED=""
+LOOKED=no
+load_protected() {
+    [[ ${LOOKED} == yes ]] && return 0
+    LOOKED=yes
+    local m src disks=() d uuid esp var=/sys/firmware/efi/efivars/LoaderDevicePartUUID-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+    for m in /var /home /run/initramfs/live; do
+        src=$(findmnt -nvo SOURCE --mountpoint "${m}" 2>/dev/null) || continue
+        [[ -b ${src} ]] || continue
+        mapfile -t -O "${#disks[@]}" disks < <(lsblk -nrpso NAME,TYPE "${src}" 2>/dev/null | awk '$2 == "disk" { print $1 }')
+    done
+    if [[ -r ${var} ]]; then
+        { uuid=$(<"${var}"); } 2>/dev/null
+        uuid=${uuid//[^0-9A-Fa-f-]/}
+        esp=/dev/disk/by-partuuid/${uuid,,}
+        [[ -n ${uuid} && -e ${esp} ]] \
+            && mapfile -t -O "${#disks[@]}" disks < <(lsblk -nrpso NAME,TYPE "${esp}" 2>/dev/null | awk '$2 == "disk" { print $1 }')
+    fi
+    for d in "${disks[@]}"; do
+        PROTECTED+=" $(lsblk -nrpo MAJ:MIN "${d}" 2>/dev/null | tr '\n' ' ')"
+    done
+    [[ -b /dev/mapper/usr ]] && PROTECTED+=" $(lsblk -nrpso MAJ:MIN /dev/mapper/usr 2>/dev/null | tr '\n' ' ')"
+    PROTECTED=" $(tr -s ' ' <<<"${PROTECTED}") "
+}
+
+# Is PATH the running system's disk (or a partition, a device on it, a pass-through node to it)?
+protected_dev() {
+    local r n b
+    r=$(readlink -f -- "$1" 2>/dev/null) || return 1
+    if [[ -c ${r} ]]; then
+        n=${r##*/}
+        if [[ ${n} =~ ^nvme[0-9]+$ ]]; then          # an NVMe controller: when one of its namespaces is
+            for b in /sys/class/nvme/"${n}"/nvme*n*; do
+                [[ -e ${b} ]] && protected_dev "/dev/${b##*/}" && return 0
+            done
+        elif [[ ${n} =~ ^ng([0-9]+n[0-9]+)$ ]]; then  # an NVMe namespace's pass-through node
+            protected_dev "/dev/nvme${BASH_REMATCH[1]}" && return 0
+        elif [[ ${n} =~ ^sg[0-9]+$ ]]; then           # a SCSI disk's pass-through node
+            for b in /sys/class/scsi_generic/"${n}"/device/block/*; do
+                [[ -e ${b} ]] && protected_dev "/dev/${b##*/}" && return 0
+            done
+        fi
+        return 1
+    fi
+    [[ -b ${r} ]] || return 1
+    load_protected
+    [[ ${PROTECTED} == *" $(( 0x$(stat -c %t "${r}") )):$(( 0x$(stat -c %T "${r}") )) "* ]]
+}
+
+# The first argument (option values included) that is the running system's disk.
+any_protected_dev() {
+    local a v r
+    for a in "$@"; do
+        v=${a#*=}
+        [[ ${v} == /* ]] || continue
+        r=$(readlink -f -- "${v}" 2>/dev/null) || continue
+        [[ -b ${r} || -c ${r} ]] || continue
+        protected_dev "${r}" && { printf '%s\n' "${v}"; return 0; }
+    done
+    return 1
+}
+
+# A device named by a mount source: a path, or UUID=, LABEL=, PARTUUID=, PARTLABEL=.
+source_dev() {
+    case $1 in
+        UUID=*|LABEL=*|PARTUUID=*|PARTLABEL=*) blkid -l -o device -t "$1" 2>/dev/null ;;
+        /*) [[ -b $(readlink -f -- "$1" 2>/dev/null) ]] && printf '%s\n' "$1" ;;
+    esac
+}
+
+# The file system a path is on belongs to the running system's disk.
+on_system_disk() {  # PATH
+    local src
+    src=$(findmnt -nvo SOURCE --target "$1" 2>/dev/null) || return 1
+    [[ -b ${src} ]] && protected_dev "${src}"
+}
+
+# ───────────────────────────────────────────────────────────── the system's own paths
+
+# Never removed, replaced or overwritten by hand: the OS's own areas, the system's top folders, and
+# the files signing in and becoming administrator depend on.
+os_path() {  # PATH
+    case $(readlink -m -- "$1") in
+        /|/usr|/usr/*|/boot|/boot/*|/efi|/efi/*|/run/initramfs|/run/initramfs/*|/sys/firmware/efi|/sys/firmware/efi/*) return 0 ;;
+        /run/asimaos-snapshots|/run/asimaos-snapshots/*|/home/.snapshots|/home/.snapshots/*) return 0 ;;
+        /etc|/etc/passwd|/etc/shadow|/etc/group|/etc/gshadow|/etc/subuid|/etc/subgid|/etc/sudoers|/etc/login.defs) return 0 ;;
+        /etc/nsswitch.conf|/etc/shells|/etc/pam.d|/etc/pam.d/*|/etc/sudoers.d|/etc/sudoers.d/*|/etc/security|/etc/security/*) return 0 ;;
+        /etc/polkit-1|/etc/polkit-1/*|/etc/asimaos|/etc/asimaos/install.conf) return 0 ;;
+        /var|/var/lib|/var/lib/asimaos|/var/lib/systemd|/var/lib/AccountsService|/var/lib/polkit-1|/var/lib/flatpak|/var/lib/containers|/var/lib/libvirt) return 0 ;;
+        /home|/root|/nix|/opt|/srv|/run|/tmp|/var/tmp) return 0 ;;
+    esac
+    return 1
+}
+
+# The account and login files themselves (chmod, chown and chgrp of them are refused).
+sign_in_file() {
+    case $(readlink -m -- "$1") in
+        /etc/passwd|/etc/shadow|/etc/group|/etc/gshadow|/etc/sudoers|/etc/sudoers.d|/etc/sudoers.d/*|/etc/pam.d|/etc/pam.d/*) return 0 ;;
+        /etc/security|/etc/security/*|/etc/polkit-1|/etc/polkit-1/*|/etc/shells|/etc/nsswitch.conf|/etc/login.defs) return 0 ;;
+    esac
+    return 1
+}
+
+# Asked first when deleted or changed as a whole (-r): as root, any folder of the system's settings
+# or data (not its temporary files and caches); for anyone, a person's whole home folder (rm).
+whole_tree() {  # PATH [homes]
+    local r
+    r=$(readlink -m -- "$1")
+    case ${r} in
+        /var/tmp/*|/var/cache/*) return 1 ;;
+        /etc/*|/var/*) (( EUID == 0 )) && return 0 ;;
+        /home/*) [[ ${2:-} == homes && ${r#/home/} != */* ]] && return 0 ;;
+    esac
+    return 1
+}
+
+# ───────────────────────────────────────────────────────────── accounts and the start-up
+
+# The administrators who can sign in: members of wheel whose password isn't locked.
+admins() {
+    local members m hash
+    members=$(awk -F: '$1 == "wheel" { print $4 }' /etc/group 2>/dev/null)
+    for m in ${members//,/ }; do
+        hash=$(awk -F: -v u="${m}" '$1 == u { print $2 }' /etc/shadow 2>/dev/null)
+        [[ -n ${hash} && ${hash} != '!'* && ${hash} != '*'* ]] && echo "${m}"
+    done
+}
+last_admin() {  # NAME → 0 if NAME is the only administrator who can sign in
+    local list
+    list=$(admins)
+    [[ -n ${list} && $(wc -l <<<"${list}") == 1 && ${list} == "$1" ]]
+}
+
+# The units without which the computer starts to nothing, nobody can sign in, or Asima OS stops
+# looking after itself (its own services and timers).
+startup_unit() {
+    local u=${1%.service}
+    case ${u} in
+        display-manager|plasmalogin|cosmic-greeter|greetd|systemd-logind|dbus|dbus-broker|polkit|accounts-daemon) return 0 ;;
+        systemd-udevd|systemd-journald|systemd-tmpfiles-setup|systemd-bless-boot|getty@tty1|asimaos-*) return 0 ;;
+        graphical.target|multi-user.target|basic.target|sysinit.target|local-fs.target|boot-complete.target|dbus.socket) return 0 ;;
+    esac
+    return 1
+}
+
+# Expands an abbreviated word (btrfs takes any unique start: "fi" for filesystem).
+expand() {  # WORD CANDIDATES…
+    local w=$1 c hit=""
+    shift
+    [[ -n ${w} ]] || return 0
+    for c in "$@"; do
+        [[ ${c} == "${w}"* ]] || continue
+        [[ -n ${hit} ]] && { echo "${w}"; return 0; }
+        hit=${c}
+    done
+    echo "${hit:-${w}}"
+}
+
+# ───────────────────────────────────────────────────────────── each tool
+
+STDIN_TABLE=""
+case ${name} in
+rm)
+    while IFS= read -r p; do
+        (( EUID == 0 )) && os_path "${p}" && refuse "rm would delete ${p}: part of the OS, or what signing in depends on."
+    done < <(paths "$@")
+    if recursive "$@"; then
+        hits=()
+        while IFS= read -r p; do
+            whole_tree "${p}" homes && hits+=("$(readlink -m -- "${p}")")
+        done < <(paths "$@")
+        (( ${#hits[@]} )) && ask "rm would delete all of ${hits[*]}: system settings and data, or a person's files."
+    fi
+    ;;
+mv)
+    mapfile -t args < <(paths "$@")
+    # mv -t DIR SOURCE…: DIR is where they go.
+    if tdir=$(opt_value -t --target-directory "$@"); then
+        for i in "${!args[@]}"; do [[ ${args[i]} == "${tdir}" ]] && { unset 'args[i]'; break; }; done
+        args=("${args[@]}" "${tdir}")
+    fi
+    if (( ${#args[@]} >= 2 )); then
+        for p in "${args[@]:0:${#args[@]}-1}"; do
+            os_path "${p}" && refuse "mv would move ${p} away: part of the OS, or what signing in depends on."
+        done
+        dest=${args[${#args[@]}-1]}
+        case $(readlink -m -- "${dest}") in
+            /usr/*|/boot/*|/efi/*|/run/initramfs/*|/sys/firmware/efi/*) refuse "mv would put files into ${dest}, part of the OS." ;;
+        esac
+        [[ -d ${dest} ]] || ! os_path "${dest}" || refuse "mv would replace ${dest}: part of the OS, or what signing in depends on."
+    fi
+    ;;
+shred|truncate)
+    while IFS= read -r p; do
+        os_path "${p}" && refuse "${name} would destroy ${p}: part of the OS, or what signing in depends on."
+    done < <(paths "$@")
+    d=$(any_protected_dev "$@") && refuse "${name} would destroy ${d}, part of this computer's Asima OS disk." "${RESCUE}"
+    ;;
+chmod|chown|chgrp)
+    rec=no; recursive "$@" && rec=yes
+    while IFS= read -r p; do
+        if [[ ${rec} == yes ]]; then
+            os_path "${p}" && refuse "${name} -R would change every file in ${p}: the system and its sign-in may stop working."
+            whole_tree "${p}" && ask "${name} -R would change every file in ${p}: the system and its apps may stop working."
+        fi
+        sign_in_file "${p}" && refuse "${name} would change who may read or use ${p}: signing in or becoming administrator may stop working."
+    done < <(paths "$@")
+    ;;
+dd)
+    for a in "$@"; do
+        [[ ${a} == of=* ]] || continue
+        any_protected_dev "${a}" >/dev/null && refuse "dd would overwrite ${a#of=}, part of this computer's Asima OS disk." "${RESCUE}"
+        os_path "${a#of=}" && refuse "dd would overwrite ${a#of=}."
+    done
+    ;;
+wipefs)
+    # Listing what is on a disk is fine; erasing (-a, -o) is not.
+    if has_opt -a "$@" || has_opt --all "$@" || has_opt -o "$@" || has_opt --offset "$@"; then
+        d=$(any_protected_dev "$@") && refuse "wipefs would erase the signatures on ${d}, part of this computer's Asima OS disk." "${RESCUE}"
+    fi
+    ;;
+fdisk|sfdisk|gdisk|sgdisk|parted)
+    # Showing the partitions is fine; changing them is not.
+    readonly_run=no
+    case ${name} in
+        fdisk|gdisk) { has_opt -l "$@" || has_opt --list "$@"; } && readonly_run=yes ;;
+        sfdisk)
+            for o in -l --list -d --dump -J --json -V --verify -s --show-size -g --show-geometry; do
+                has_opt "${o}" "$@" && { readonly_run=yes; break; }
+            done ;;
+        sgdisk)
+            readonly_run=yes
+            for a in "$@"; do
+                case ${a} in
+                    -p|--print|-i*|--info*|-v|--verify|-b*|--backup*|-O|--print-mbr|-P|--pretend|-L|--list-types|-V|--version|-\?|--help) ;;
+                    -*) readonly_run=no ;;
+                esac
+            done ;;
+        parted)
+            words=$(paths "$@" | tail -n +2 | tr '\n' ' ')
+            { has_opt -l "$@" || has_opt --list "$@" || [[ ${words} =~ ^(unit\ [A-Za-z%]+\ )?print\ ?$ ]]; } && readonly_run=yes ;;
+    esac
+    if [[ ${readonly_run} == no ]]; then
+        d=$(any_protected_dev "$@") && refuse "${name} would change the partitions of ${d}, this computer's Asima OS disk." "${RESCUE}"
+    fi
+    ;;
+cfdisk|cgdisk|blkdiscard|mkswap|mkfs|mkfs.*|mke2fs|mkdosfs|mkntfs|mkexfatfs|systemd-repart|fatlabel|dosfslabel|btrfstune|mformat|mpartition|mlabel|mclasserase)
+    d=$(any_protected_dev "$@") && refuse "${name} would change or erase ${d}, part of this computer's Asima OS disk." "${RESCUE}"
+    ;;
+mdel|mdeltree|mcopy|mmove|mren|mrd|mmd|mattrib)
+    # mtools write a FAT file system directly (-i DEVICE): the boot partition without mounting it.
+    v=$(opt_value -i "" "$@") && any_protected_dev "${v}" >/dev/null \
+        && refuse "${name} would change the files on ${v}, this computer's boot partition." "${RESCUE}"
+    ;;
+badblocks)
+    # Reading is fine; the write tests (-w, -n) are not.
+    if has_opt -w "$@" || has_opt -n "$@"; then
+        d=$(any_protected_dev "$@") && refuse "badblocks would write over ${d}, part of this computer's Asima OS disk." "${RESCUE}"
+    fi
+    ;;
+btrfs-image|ntfsclone)
+    if has_opt -r "$@" || has_opt -O "$@" || has_opt --overwrite "$@" || has_opt --restore-image "$@"; then
+        d=$(any_protected_dev "$@") && refuse "${name} would write over ${d}, part of this computer's Asima OS disk." "${RESCUE}"
+    fi
+    ;;
+cryptsetup|veritysetup|integritysetup)
+    # Looking is fine; anything that opens, changes or closes the system's disk, its keys or its
+    # open devices again is not.
+    action=""
+    for a in $(paths "$@"); do
+        case ${a} in
+            open|close|status|resize|refresh|luksFormat|luksAddKey|luksRemoveKey|luksChangeKey|luksConvertKey|luksKillSlot|erase|luksErase) ;;
+            luksUUID|isLuks|luksDump|luksHeaderBackup|luksHeaderRestore|luksSuspend|luksResume|token|convert|config|reencrypt|repair) ;;
+            benchmark|tcryptDump|bitlkDump|fvault2Dump|format|verify|dump|create|remove|luksOpen|luksClose|plainOpen|loopaesOpen) ;;
+            tcryptOpen|bitlkOpen|fvault2Open) ;;
+            *) continue ;;
+        esac
+        action=${a}
+        break
+    done
+    # Only checking a passphrase or key (it opens nothing and changes nothing) is looking too.
+    [[ ${action} == open || ${action} == luksOpen ]] && has_opt --test-passphrase "$@" && action=""
+    case ${action} in
+        status|luksDump|isLuks|luksHeaderBackup|tcryptDump|bitlkDump|fvault2Dump|benchmark|dump|verify|"") ;;
+        luksUUID) has_opt --uuid "$@" && { d=$(any_protected_dev "$@") && refuse "${name} luksUUID --uuid would change ${d}." "${KEYS}"; } ;;
+        *)
+            for t in $(paths "$@"); do
+                [[ ${t} == "${action}" ]] && continue
+                [[ ${t} != */* && -b /dev/mapper/${t} ]] && t=/dev/mapper/${t}
+                protected_dev "${t}" && refuse "${name} ${action} would change ${t}: this computer's Asima OS disk, its keys or its open system." "${KEYS}"
+            done
+            d=$(any_protected_dev "$@") && refuse "${name} ${action} would change ${d}: this computer's Asima OS disk or its keys." "${KEYS}"
+            ;;
+    esac
+    ;;
+systemd-cryptenroll)
+    # Listing the key slots (the device alone) is fine; enrolling or wiping is not.
+    if printf '%s\n' "$@" | grep -qE '^--(password|recovery-key|tpm2-device=/|tpm2-device=auto|tpm2-pcrs|tpm2-with-pin|tpm2-public-key|tpm2-signature|fido2-device=/|fido2-device=auto|pkcs11|wipe-slot|new-|unlock|token|tpm2-device$|fido2-device$)'; then
+        d=$(any_protected_dev "$@") && refuse "systemd-cryptenroll would change the keys of ${d}, this computer's Asima OS disk." "${KEYS}"
+    fi
+    ;;
+dmsetup)
+    cmd=$(paths "$@" | head -n1)
+    case ${cmd} in
+        ls|info|table|status|deps|version|targets|help|splitname|stats|"") ;;
+        remove_all|udevcomplete_all) refuse "dmsetup ${cmd} would take away the system's own devices (its /usr and its disk)." ;;
+        create|load|reload)
+            dev=$(paths "$@" | sed -n 2p)
+            [[ -n ${dev} && -b /dev/mapper/${dev} ]] && protected_dev "/dev/mapper/${dev}" \
+                && refuse "dmsetup ${cmd} would change ${dev}, one of the system's own devices."
+            table=$(opt_value "" --table "$@") || table=""
+            file=$(paths "$@" | sed -n 3p)
+            if [[ -z ${table} && -n ${file} && -f ${file} ]]; then
+                table=$(<"${file}")
+            elif [[ -z ${table} && ! -t 0 ]]; then
+                STDIN_TABLE=$(cat)
+                table=${STDIN_TABLE}
+            fi
+            load_protected
+            for w in ${table}; do
+                if [[ ${w} =~ ^[0-9]+:[0-9]+$ && ${PROTECTED} == *" ${w} "* ]] || { [[ ${w} == /* ]] && any_protected_dev "${w}" >/dev/null; }; then
+                    refuse "dmsetup ${cmd} would build a device over this computer's Asima OS disk." "${RESCUE}"
+                fi
+            done
+            ;;
+        *)
+            dev=$(paths "$@" | sed -n 2p)
+            [[ -n ${dev} && -b /dev/mapper/${dev} ]] && protected_dev "/dev/mapper/${dev}" \
+                && refuse "dmsetup ${cmd} would change ${dev}, one of the system's own devices."
+            ;;
+    esac
+    ;;
+losetup)
+    if has_opt -D "$@" || has_opt --detach-all "$@"; then
+        refuse "losetup -D would detach every loop device, the system's /usr among them."
+    elif has_opt -d "$@" || has_opt --detach "$@"; then
+        d=$(any_protected_dev "$@") && refuse "losetup would detach ${d}, which the system's /usr runs from."
+    elif [[ $(paths "$@" | wc -l) -ge 1 ]] && ! has_opt -j "$@" && ! has_opt --associated "$@"; then
+        for f in $(paths "$@"); do
+            [[ -b $(readlink -f -- "${f}" 2>/dev/null) ]] || continue
+            [[ $(readlink -f -- "${f}") == /dev/loop* ]] && continue   # the loop device being set up
+            any_protected_dev "${f}" >/dev/null && refuse "losetup would make another name for ${f}, part of this computer's Asima OS disk." "${RESCUE}"
+        done
+    fi
+    ;;
+btrfs)
+    mapfile -t w < <(paths "$@")
+    w1=$(expand "${w[0]:-}" balance check device filesystem inspect-internal property qgroup quota receive replace rescue restore scrub send subvolume)
+    case ${w1} in
+        device) w2=$(expand "${w[1]:-}" add delete remove replace ready scan stats usage) ;;
+        filesystem) w2=$(expand "${w[1]:-}" defragment df du label mkswapfile resize show sync usage) ;;
+        subvolume) w2=$(expand "${w[1]:-}" create delete find-new get-default list set-default show snapshot sync) ;;
+        quota) w2=$(expand "${w[1]:-}" disable enable rescan status) ;;
+        balance) w2=$(expand "${w[1]:-}" cancel pause resume start status) ;;
+        property) w2=$(expand "${w[1]:-}" get list set) ;;
+        *) w2=${w[1]:-} ;;
+    esac
+    # On the system's own file system: any path or device among the arguments after the
+    # subcommand (property set PATH ro true, device add DEVICE PATH, filesystem resize SIZE PATH).
+    sys=no
+    for target in "${w[@]:2}"; do
+        if [[ -b $(readlink -f -- "${target}" 2>/dev/null) ]]; then protected_dev "${target}" && sys=yes
+        elif [[ ${target} == /* || ${target} == . || ${target} == ./* ]] && [[ -e ${target} ]]; then on_system_disk "${target}" && sys=yes
+        fi
+    done
+    [[ ${w1} == rescue || ${w1} == replace ]] && { d=$(any_protected_dev "$@") && sys=yes; }
+    if [[ ${sys} == yes ]]; then
+        what="btrfs ${w1} ${w2}"
+        case "${w1} ${w2}" in
+            "filesystem resize"|"device add"|"device delete"|"device remove"|"device replace"|replace\ *|rescue\ *|"subvolume set-default"|"quota disable")
+                refuse "${what} would change the system's own file system." "${RESCUE}" ;;
+            "property set")
+                [[ " ${w[*]} " == *" ro "* ]] && refuse "${what} … ro would make part of the system read-only." ;;
+            "balance start"|"balance "*)
+                [[ " $* " == *convert=* ]] && refuse "${what} with convert would change how the system's disk keeps its data." ;;
+            check\ *)
+                { has_opt --repair "$@" || has_opt --init-csum-tree "$@" || has_opt --init-extent-tree "$@"; } \
+                    && refuse "btrfs check --repair would change the system's own file system." "${RESCUE}" ;;
+            "subvolume delete")
+                { has_opt -i "$@" || has_opt --subvolid "$@"; } && refuse "btrfs subvolume delete by number could delete the system's own areas." ;;
+        esac
+    fi
+    ;;
+mount)
+    # The running system's disk is never mounted again by hand: not the pool's top level (where the
+    # OS images and every area are), not the boot partition (asimaos-official, 10 December 2026: no more
+    # "mount /boot"); and the system's own mounts aren't changed.
+    srcs=()
+    mapfile -t srcs < <(paths "$@")
+    v=$(opt_value -U --uuid "$@") && srcs+=("UUID=${v}")
+    v=$(opt_value -L --label "$@") && srcs+=("LABEL=${v}")
+    for a in "${srcs[@]}"; do
+        d=$(source_dev "${a}") || continue
+        [[ -n ${d} ]] && protected_dev "${d}" \
+            && refuse "mount would open ${a}, part of this computer's Asima OS disk, by hand." \
+                      "Asima OS's own services open what they need; Asima Rescue and the USB stick repair the disk."
+    done
+    if [[ " $* " == *remount* ]] || has_opt --move "$@" || has_opt -M "$@"; then
+        while IFS= read -r p; do
+            case $(readlink -m -- "${p}") in
+                /|/usr|/etc|/var|/home|/root|/nix|/var/lib/containers|/var/lib/libvirt|/var/lib/flatpak|/run/initramfs*|/run/asimaos-snapshots*|/home/.snapshots|/sys/firmware/efi/efivars)
+                    refuse "mount would change how ${p}, one of the system's own areas, is mounted." ;;
+            esac
+        done < <(paths "$@")
+    fi
+    ;;
+umount)
+    { has_opt -a "$@" || has_opt --all "$@"; } && refuse "umount -a would take away every mounted area, the system's own among them."
+    while IFS= read -r p; do
+        case $(readlink -m -- "${p}") in
+            /|/usr|/etc|/var|/home|/root|/nix|/var/lib/containers|/var/lib/libvirt|/var/lib/flatpak|/run/initramfs*|/run/asimaos-snapshots*|/home/.snapshots|/sys/firmware/efi/efivars)
+                refuse "umount would take away ${p}, one of the system's own areas." ;;
+        esac
+        any_protected_dev "${p}" >/dev/null && refuse "umount would take away ${p}, part of this computer's Asima OS disk."
+    done < <(paths "$@")
+    ;;
+bootctl)
+    verb=$(paths "$@" | head -n1)
+    case ${verb} in
+        install|update|remove|random-seed|unlink|cleanup|link)
+            refuse "bootctl ${verb} would change the boot partition: the start menu, its versions and Asima Rescue." \
+                   "Asima OS keeps the start menu (Asima OS Manager → Versions); Asima Rescue and the USB stick repair it." ;;
+        set-default)
+            refuse "bootctl set-default would pin one start menu entry, so a version that fails could no longer fall back by itself." \
+                   "Choose the version that starts in Asima OS Manager → Versions." ;;
+    esac
+    ;;
+mokutil)
+    for a in "$@"; do
+        case ${a} in
+            --delete|-d|--delete=*|--reset|--disable-validation|--set-sbat-policy|--set-sbat-policy=*|--mokx|-X)
+                refuse "mokutil ${a} would take away the keys the computer starts Asima OS with, or their checks." \
+                       "Asima OS Manager → Security manages the computer's keys." ;;
+        esac
+    done
+    ;;
+nvme)
+    sub=$(paths "$@" | head -n1)
+    case ${sub} in
+        format|sanitize|delete-ns|detach-ns|write-zeroes|write-uncor|write|dsm|admin-passthru|io-passthru|fw-download|fw-commit|fw-activate|security-send|reset|subsystem-reset|virt-mgmt|set-feature)
+            d=$(any_protected_dev "$@") && refuse "nvme ${sub} would change or erase ${d}, this computer's Asima OS disk." "${RESCUE}" ;;
+    esac
+    ;;
+hdparm)
+    destructive=no prev=""
+    for a in "$@"; do
+        case ${a} in
+            --security-*|--trim-sector-ranges*|--write-sector|--make-bad-sector|--dco-*|--fwdownload*|--yes-i-know-what-i-am-doing|--please-destroy-my-drive|-N?*) destructive=yes ;;
+        esac
+        [[ ${prev} == -N && ${a} =~ ^p?[0-9]+$ ]] && destructive=yes
+        prev=${a}
+    done
+    if [[ ${destructive} == yes ]]; then
+        d=$(any_protected_dev "$@") && refuse "hdparm would erase, shrink or reprogram ${d}, this computer's Asima OS disk." "${RESCUE}"
+    fi
+    ;;
+chattr)
+    while IFS= read -r p; do
+        case $(readlink -m -- "${p}") in
+            /sys/firmware/efi/efivars/*)
+                refuse "chattr on ${p} would let a firmware setting be deleted: some computers no longer start without theirs." ;;
+            /run/initramfs*|/usr*|/boot*|/efi*)
+                refuse "chattr would change ${p}, part of the OS." ;;
+        esac
+    done < <(paths "$@")
+    ;;
+userdel)
+    u=$(paths "$@" | tail -n1)
+    [[ -n ${u} ]] && last_admin "${u}" && refuse "userdel ${u} would remove the last administrator: nobody could manage this computer any more." "${ADMIN}"
+    ;;
+usermod)
+    u=$(paths "$@" | tail -n1)
+    if [[ -n ${u} ]] && last_admin "${u}"; then
+        { has_opt -L "$@" || has_opt --lock "$@"; } && refuse "usermod --lock ${u} would lock out the last administrator." "${ADMIN}"
+        v=$(opt_value -e --expiredate "$@") && [[ -n ${v} && ${v} != -1 ]] \
+            && refuse "usermod --expiredate ${v} ${u} would end the last administrator's account." "${ADMIN}"
+        v=$(opt_value -s --shell "$@") && [[ ${v} == */nologin || ${v} == */false ]] \
+            && refuse "usermod --shell ${v} ${u} would stop the last administrator from signing in." "${ADMIN}"
+        if { has_opt -G "$@" || has_opt --groups "$@"; } && ! { has_opt -a "$@" || has_opt --append "$@"; }; then
+            v=$(opt_value -G --groups "$@")
+            [[ ",${v}," == *,wheel,* ]] || refuse "usermod -G would take ${u}, the last administrator, out of the administrators." "${ADMIN}"
+        fi
+        { has_opt -r "$@" || has_opt --remove "$@"; } && [[ " $* " == *wheel* ]] \
+            && refuse "usermod -r would take ${u}, the last administrator, out of the administrators." "${ADMIN}"
+    fi
+    ;;
+gpasswd)
+    if [[ $(paths "$@" | tail -n1) == wheel ]]; then
+        v=$(opt_value -d --delete "$@") && last_admin "${v}" \
+            && refuse "gpasswd would take ${v}, the last administrator, out of the administrators." "${ADMIN}"
+        if v=$(opt_value -M --members "$@"); then
+            keep=no
+            for m in $(admins); do [[ ",${v}," == *",${m},"* ]] && keep=yes; done
+            [[ ${keep} == yes ]] || refuse "gpasswd -M would leave no administrator who can sign in." "${ADMIN}"
+        fi
+    fi
+    ;;
+groupdel|groupmod)
+    [[ $(paths "$@" | tail -n1) == wheel ]] && refuse "${name} wheel would take away the administrators' group." "${ADMIN}"
+    ;;
+passwd)
+    if has_opt -l "$@" || has_opt --lock "$@"; then
+        u=$(paths "$@" | tail -n1)
+        [[ -n ${u} ]] && last_admin "${u}" && refuse "passwd --lock ${u} would lock out the last administrator." "${ADMIN}"
+    fi
+    ;;
+systemctl)
+    has_opt --user "$@" && exec "${real}" "$@"
+    verb=$(paths "$@" | head -n1)
+    case ${verb} in
+        mask|disable)
+            while IFS= read -r u; do
+                startup_unit "${u}" && refuse "systemctl ${verb} ${u} would leave the computer starting to nothing, nobody able to sign in, or Asima OS unable to look after itself."
+            done < <(paths "$@" | tail -n +2)
+            ;;
+        set-default)
+            t=$(paths "$@" | sed -n 2p)
+            [[ -z ${t} || ${t} == graphical.target ]] || refuse "systemctl set-default ${t} would start the computer without its desktop and login screen."
+            ;;
+    esac
+    ;;
+esac
+if [[ -n ${STDIN_TABLE} ]]; then
+    exec "${real}" "$@" <<<"${STDIN_TABLE}"
+fi
+exec "${real}" "$@"

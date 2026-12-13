@@ -1,0 +1,29 @@
+[Unit]
+Description=Asima OS Manager service (health, Secure Boot, disk keys, snapshots, backups, reset)
+Documentation=file:///usr/share/doc/asimaos/DESIGN.md
+
+[Service]
+Type=dbus
+BusName=io.github.asimaos.Maintenance1
+# The OS's areas (the images, /etc's changes, the flags, the reserve, the snapshots) are mounted
+# for this service alone (asimaos-pool): the running system itself never has them (D73).
+ExecStart=/usr/lib/asimaos/asimaos-pool /usr/lib/asimaos/asimaos-maintenanced
+# The system's 10 s stop limit (system.conf.d) doesn't apply here: snapshots, a restore, key changes: a shutdown waits for the step in progress.
+TimeoutStopSec=5min
+# The pool's top level (snapshots) is mounted only inside this service's own mount namespace.
+PrivateMounts=yes
+RuntimeDirectory=asimaos-maintenanced
+RuntimeDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+UMask=0077

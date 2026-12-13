@@ -1,0 +1,21 @@
+#%PAM-1.0
+# Asima OS Cosmic LTS: COSMIC's login screen (greetd, its own service through asimaos-greetd). Face
+# sign-in first, as at Asima OS's login screen (infrared cameras; pam_asimaos_face steps aside when
+# no face is set up, when Asima OS Manager switched it off for signing in, and at the first sign-in
+# after a start: the password then, asimaos-official's rule of 10 December 2026), then as Arch's local
+# logins; the keyring opens with the password. Its session part notes the sign-in, after which the
+# face and the fingerprint may work. COSMIC's lock screen uses Arch's "login" service: Enter alone in
+# its password field unlocks with the face or the finger there (/etc/pam.d/login).
+
+-auth       sufficient  pam_asimaos_face.so      use=greeter
+auth        include     system-local-login
+-auth       optional    pam_gnome_keyring.so
+
+account     include     system-local-login
+
+password    include     system-local-login
+-password   optional    pam_gnome_keyring.so    use_authtok
+
+session     include     system-local-login
+-session    optional    pam_asimaos_face.so
+-session    optional    pam_gnome_keyring.so    auto_start

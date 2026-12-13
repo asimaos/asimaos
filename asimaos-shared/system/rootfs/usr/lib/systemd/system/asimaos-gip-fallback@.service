@@ -1,0 +1,7 @@
+[Unit]
+Description=Driver for a wired Xbox One-type controller xpad doesn't know (%i)
+Documentation=file:///usr/share/doc/asimaos/architecture.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/asimaos/asimaos-gip-fallback %i

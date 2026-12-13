@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Asima OS set-up
+Comment=The first start after an installation or a factory reset
+Exec=/usr/lib/asimaos/asimaos-setup-session
+# Only the set-up account signs into it, by itself (D59). This folder is only the login manager's
+# (plasmalogin.service.d/asimaos-sessions.conf), so the login screen never offers it.

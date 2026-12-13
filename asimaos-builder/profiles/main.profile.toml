@@ -1,0 +1,11 @@
+# Asima OS (Main): for advanced users, every new feature first.
+# Read by asimaos/build.sh and asimaos/test.sh (asimaos-builder/editions.sh): flat keys only.
+number = 2
+short_name = "main"
+product_id = "asimaos"
+display_name = "Asima OS"
+menu_name = "Main"
+audience = "advanced users"
+directory = "asimaos-main"
+# The test suites of this edition (asimaos/test.sh).
+tests = "services lint qmllint screenshots e2e vm vm-secureboot vm-trust vm-reset vm-own-keys vm-rescue vm-repair vm-iso vm-iso-plain vm-updates vm-menu-shot vm-flathub"

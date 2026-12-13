@@ -1,0 +1,4 @@
+# A TV remote controls the computer (Stable 1.12): an HDMI-CEC connection the kernel knows (most
+# often a DisplayPort-to-HDMI adapter with CEC) becomes a playback device, so the remote's arrows,
+# OK and back reach the desktop and Steam as keys (the kernel's own CEC key map).
+ACTION=="add", SUBSYSTEM=="cec", KERNEL=="cec[0-9]*", RUN+="/usr/bin/cec-ctl --device=/dev/%k --playback --osd-name=AsimaOS"

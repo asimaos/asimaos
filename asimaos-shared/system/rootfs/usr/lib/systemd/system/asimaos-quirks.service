@@ -1,0 +1,15 @@
+[Unit]
+Description=Asima OS per-model device fixes
+Documentation=file:///usr/share/doc/asimaos/architecture.md
+DefaultDependencies=no
+After=systemd-modules-load.service systemd-udevd.service
+Before=sysinit.target display-manager.service
+ConditionPathExistsGlob=/usr/share/asimaos/quirks/*.quirk
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/asimaos/asimaos-quirks
+RemainAfterExit=yes
+
+[Install]
+WantedBy=sysinit.target

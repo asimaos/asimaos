@@ -1,0 +1,97 @@
+#!/usr/bin/bash
+# Asima OS Cosmic LTS: Asima Maintenance → System changes → "Reset settings", the person's part.
+# The desktop goes back to plain COSMIC as shipped: its settings, those of the apps that come with
+# it, and the add-ons installed since (themes, icons, cursors, wallpapers, GTK and Qt theme
+# settings). Nothing is deleted: the old files move to ~/.local/share/asimaos/old-settings/<date>/
+# (the newest three are kept). The system's part (/etc) is done by the initramfs before that
+# (asimaos-maintenanced lists the files in @data/flags/reset-settings-etc).
+#
+#   asimaos-reset-settings users FILE   root, before the login screen (asimaos-reset-settings.service):
+#                                      runs "home" as each person named in FILE, then removes FILE
+#   asimaos-reset-settings home         as the person: resets their settings
+#
+# COSMIC keeps its whole desktop state under ~/.config/cosmic/ (one folder per component) and some
+# data in ~/.local/share/cosmic/. The masks, panels and wallpaper are all in there; nothing else
+# in ~/.config belongs to COSMIC. Kept: files, fonts, the apps' own settings, the keyboard (the
+# system's, and COSMIC's own layout setting, put back after the move, as on Asima OS) and language,
+# Flatpak/Snap confinement, ~/.profile and the rest of the person's life.
+set -uo pipefail
+shopt -s nullglob dotglob
+
+log() { echo "asimaos-reset-settings: $*" >&2; }
+
+# ~/.config: the desktop's and the preinstalled apps' settings.
+CONFIG_ALSO=(cosmic gtkrc gtkrc-2.0 gtk-3.0 gtk-4.0 xsettingsd fontconfig
+    Trolltech.conf QtProject.conf mimeapps.list asimaos)
+# ~/.local/share and ~/.local/state
+SHARE_ALSO=(cosmic icons themes cursors)
+STATE_ALSO=(wireplumber)
+HOME_ALSO=(.icons .themes)
+
+home() {
+    local stamp old rel f name keep unit
+    [[ -n ${HOME:-} && -d ${HOME} && ${HOME} != / ]] || { log "no home folder"; exit 1; }
+    stamp=$(date +%Y-%m-%d-%H%M%S)
+    old="${HOME}/.local/share/asimaos/old-settings/${stamp}"
+
+    move() {  # a path relative to the home folder
+        local rel=$1
+        [[ -e ${HOME}/${rel} || -L ${HOME}/${rel} ]] || return 0
+        local parent="${rel%/*}"; [[ $parent == "$rel" ]] && parent=.
+        mkdir -p "${old}/${parent}" && mv -- "${HOME}/${rel}" "${old}/${rel}"
+    }
+
+    for name in "${CONFIG_ALSO[@]}"; do move ".config/${name}"; done
+    for name in "${SHARE_ALSO[@]}"; do move ".local/share/${name}"; done
+    for name in "${STATE_ALSO[@]}"; do move ".local/state/${name}"; done
+    for name in "${HOME_ALSO[@]}"; do move "${name}"; done
+    for f in "${HOME}"/.local/state/*staterc; do move ".local/state/${f##*/}"; done
+    # The person's keyboard layout stays, as on Asima OS: COSMIC keeps it with its compositor's
+    # settings, which moved with the rest; it goes back in place.
+    keep=.config/cosmic/com.system76.CosmicComp/v1/xkb_config
+    if [[ -f ${old}/${keep} && ! -e ${HOME}/${keep} ]]; then
+        mkdir -p "${HOME}/${keep%/*}" && cp -p "${old}/${keep}" "${HOME}/${keep}"
+    fi
+
+    # User services: the person's switches for the system's own (for example the controller as
+    # mouse in Asima Gaming); services they wrote themselves stay.
+    for f in "${HOME}"/.config/systemd/user/* "${HOME}"/.config/systemd/user/*/*; do
+        [[ -L ${f} ]] || continue
+        unit=${f##*/}
+        [[ -e /usr/lib/systemd/user/${unit} || -e /usr/lib/systemd/user/${unit%%@*}@.service ]] || continue
+        move "${f#"${HOME}"/}"
+    done
+
+    # The file managers' and panels' caches made from the old settings: rebuilt at sign-in.
+    rm -rf "${HOME}"/.cache/cosmic-* "${HOME}"/.cache/gtk-4.0 2>/dev/null || true
+
+    if [[ -d ${old} ]]; then
+        log "${USER:-$(id -un)}: settings reset; the old ones are in ${old}"
+    else
+        log "${USER:-$(id -un)}: nothing to reset"
+    fi
+    # The newest three resets are kept.
+    local n=0
+    for d in $(ls -1dt "${HOME}"/.local/share/asimaos/old-settings/*/ 2>/dev/null); do
+        n=$((n + 1))
+        if (( n > 3 )); then rm -rf "$d"; fi
+    done
+}
+
+users() {  # as root: reset every person named in $1 (one login name per line), then remove $1.
+    local file=$1 name home
+    [[ -f $file ]] || return 0   # nobody's settings to reset this time
+    while IFS=: read -r name _; do
+        [[ $name == \#* || -z $name ]] && continue
+        home=$(getent passwd "$name" | cut -d: -f6) || continue
+        [[ -d $home ]] || continue
+        HOME="$home" USER="$name" runuser -u "$name" -- bash "${BASH_SOURCE[0]}" home
+    done < "$file"
+    rm -f "$file"
+}
+
+case "${1:-home}" in
+    home) home ;;
+    users) users "${2:?usage: asimaos-reset-settings users FILE}" ;;
+    *) echo "usage: asimaos-reset-settings [home|users FILE]" >&2; exit 2 ;;
+esac

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Asima OS Manager
+GenericName=System and Device Settings
+Comment=Health, versions, security, snapshots and resets; power and battery, display, sign-in, hardware, disk use and the firewall
+Exec=asimaos-manager
+Icon=io.github.asimaos.Manager
+Terminal=false
+Categories=System;Settings;
+Keywords=health;snapshot;restore;versions;secure boot;tpm;recovery;passphrase;reset;etc;flatpak;clean;battery;charge;power;mode;display;fingerprint;face;sign-in;hardware;firewall;shield;vpn;ports;disk;storage;gpu;passthrough;maintenance;
+StartupNotify=true

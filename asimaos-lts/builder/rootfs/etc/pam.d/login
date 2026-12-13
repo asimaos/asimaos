@@ -1,0 +1,17 @@
+#%PAM-1.0
+# Asima OS Cosmic LTS: Arch's "login" service (text consoles) as Arch ships it, which COSMIC's lock
+# screen uses too (Arch builds cosmic-greeter that way). The lock screen asks as soon as it locks
+# and has no face or fingerprint button, so pam_asimaos_face asks the password question itself:
+# a typed password is checked as usual; Enter alone looks at the camera, then the fingerprint reader
+# waits a moment, then the password is asked again. Only for what the person set up, never right
+# after a start (the password first: asimaos-official, 10 December 2026), only while Asima OS Manager's
+# "Unlocking the screen" is on, and never at a text console (as root, both step aside).
+
+auth       requisite    pam_nologin.so
+-auth      [success=done ignore=2 authinfo_unavail=ignore default=die]  pam_asimaos_face.so use=choice
+-auth      [success=ignore default=1]                                    pam_asimaos_face.so use=fingerprint
+-auth      [success=done default=ignore]                                 pam_fprintd.so max-tries=1 timeout=15
+auth       include      system-local-login
+account    include      system-local-login
+session    include      system-local-login
+password   include      system-local-login

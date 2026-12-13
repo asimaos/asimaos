@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Asima OS: a signed system extension (D55). From a folder holding a usr/ tree it makes a system
+# extension image (EROFS with dm-verity and the signature of its root hash), signed with this
+# build's Secure Boot key, so installed computers of this build's key merge it into /usr
+# (asimaos-sysext). On such a computer: copy it to /var/lib/extensions/ as root, then
+# `systemctl reload asimaos-sysext`.
+#
+#   ../asimaos-shared/builder/make-sysext NAME DIR    → build/out/NAME.raw
+#   (from the edition's folder, asimaos-main or asimaos-lts: its key, its os-release ID)
+#
+# It runs in the builder container of the last OS build (systemd-repart, erofs-utils, cryptsetup).
+set -euo pipefail
+HERE="$(dirname "$(readlink -f "$0")")"     # asimaos-shared/builder
+die() { echo "make-sysext: $*" >&2; exit 1; }
+[[ -f builder/asimaos.conf ]] || die "run it from an edition's folder (asimaos-main or asimaos-lts)"
+source ./builder/asimaos.conf
+[[ $# -eq 2 ]] || { echo "usage: ../asimaos-shared/builder/make-sysext NAME DIR" >&2; exit 2; }
+name=$1 src=$(readlink -f "$2")
+[[ ${name} =~ ^[a-z0-9][a-z0-9._-]*$ ]] || die "the name may only have small letters, digits, dots and dashes"
+[[ -d ${src}/usr ]] || die "${src} has no usr/ folder"
+[[ -f build/keys/secureboot.key && -f build/keys/secureboot.crt ]] || die "build/keys has no Secure Boot key: build Asima OS once first"
+image="localhost/asimaos-builder:${ASIMAOS_ARCHIVE_DATE//\//-}-$(cat "${HERE}/Containerfile" "${HERE}/pacman.conf.in" | sha256sum | cut -c1-8)"
+podman image exists "${image}" || die "the builder container isn't there: build Asima OS once first"
+
+# The folder is copied into build/ first, so the container only sees the project folder.
+work="build/sysext/${name}"
+rm -rf "${work}" && mkdir -p "${work}" build/out
+cp -a "${src}/." "${work}/"
+mkdir -p "${work}/usr/lib/extension-release.d"
+# It fits every system of this edition (os-release ID: asimaos or asimaos-lts) and extension
+# level (SYSEXT_LEVEL), whatever its version.
+printf 'ID=%s\nSYSEXT_LEVEL=1\n' "${ASIMAOS_ID}" > "${work}/usr/lib/extension-release.d/extension-release.${name}"
+rm -f "build/out/${name}.raw"
+podman run --rm --privileged -v "${PWD}:/work:Z" "${image}" \
+    systemd-repart --make-ddi=sysext --copy-source="/work/${work}" \
+        --private-key=/work/build/keys/secureboot.key --certificate=/work/build/keys/secureboot.crt \
+        "/work/build/out/${name}.raw"
+rm -rf "${work}"
+ls -lh "build/out/${name}.raw"

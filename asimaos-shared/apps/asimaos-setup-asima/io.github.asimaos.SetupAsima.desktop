@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Setup Asima
+GenericName=Set Up Your Computer
+Comment=Windows programs, Android apps, developer tools, containers, virtual machines and the look
+Exec=asimaos-setup-asima
+Icon=io.github.asimaos.SetupAsima
+Terminal=false
+Categories=Settings;System;
+Keywords=setup;windows;wine;proton;faugus;android;waydroid;container;distrobox;virtual machine;vm;python;node;rust;go;conda;homebrew;theme;look;
+StartupNotify=true

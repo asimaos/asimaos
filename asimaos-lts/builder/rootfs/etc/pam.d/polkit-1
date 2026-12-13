@@ -1,0 +1,13 @@
+#%PAM-1.0
+# Asima OS Cosmic LTS: Arch's polkit-1 service with the fingerprint reader tried first (asimaos-official's
+# choice, 13 December 2026). COSMIC's password dialog (cosmic-osd, polkit's agent) can't offer face
+# or fingerprint buttons, so PAM offers the reader first: an enrolled finger within the wait opens
+# without a password; otherwise the password path runs as Arch ships it. Without an enrolment
+# fprintd steps aside at once; sudo and the text console keep Arch's own stacks. Face stays where
+# it works (the login and lock screens, D72).
+
+-auth      [success=done default=ignore]  pam_fprintd.so max-tries=1 timeout=10
+auth       include      system-auth
+account    include      system-auth
+password   include      system-auth
+session    include      system-auth

@@ -1,0 +1,14 @@
+#!/usr/bin/bash
+# Asima OS Cosmic LTS: the set-up's session (D59), COSMIC's compositor with the set-up on the whole
+# screen and nothing else. Until the set-up is done (asimaos-setup-done removes its sign-in file), a
+# set-up that stopped starts again, as Asima OS's login manager starts it again; then the session
+# ends and COSMIC's login screen shows the new account. Five quick stops in a row end it too.
+set -u
+SIGN=/etc/plasmalogin.conf.d/80-asimaos-setup.conf
+quick=0
+while [[ -f ${SIGN} ]] && (( quick < 5 )); do
+    started=${SECONDS}
+    cosmic-comp /usr/bin/asimaos-setup
+    if (( SECONDS - started < 20 )); then quick=$((quick + 1)); else quick=0; fi
+    sleep 1
+done

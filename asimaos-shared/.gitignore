@@ -1,0 +1,7 @@
+# Everything built from this folder goes into the product's own build/ (asimaos-main/build,
+# asimaos-lts/build), never here. Only these can appear here:
+# every app screen, rendered by "apps/build.sh screenshots" (a few are kept in asimaos-main/docs/screenshots/)
+apps/screenshots/
+# a cargo run by hand without --target-dir
+services/target/
+__pycache__/

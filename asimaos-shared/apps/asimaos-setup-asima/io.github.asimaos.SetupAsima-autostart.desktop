@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Setup Asima
+Comment=Set up what you need, once
+Exec=asimaos-setup-asima --autostart
+Icon=io.github.asimaos.SetupAsima
+Terminal=false
+OnlyShowIn=KDE;COSMIC;
+NoDisplay=true
+X-KDE-autostart-phase=2

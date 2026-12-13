@@ -1,0 +1,11 @@
+# Asima OS Cosmic LTS: for people who want it to work out of the box, and keep working for years.
+# Read by asimaos/build.sh and asimaos/test.sh (asimaos-builder/editions.sh): flat keys only.
+number = 1
+short_name = "lts"
+product_id = "asimaos-lts"
+display_name = "Asima OS Cosmic LTS"
+menu_name = "Cosmic LTS"
+audience = "out of the box, long-term reliability"
+directory = "asimaos-lts"
+# The test suites (asimaos/test.sh): the same as Asima OS's, from one builder and one tester (D71).
+tests = "services lint qmllint screenshots e2e vm vm-secureboot vm-trust vm-reset vm-own-keys vm-rescue vm-repair vm-iso vm-iso-plain vm-updates vm-menu-shot vm-flathub"

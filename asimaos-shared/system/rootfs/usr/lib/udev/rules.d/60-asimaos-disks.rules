@@ -1,0 +1,4 @@
+# Asima OS (Stable 1.12): hard disks get BFQ, which keeps the desktop responsive while a disk with
+# moving heads is busy (copies, Steam downloads). SSDs keep the kernel's choice (none for NVMe,
+# mq-deadline for SATA).
+ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="sd[a-z]|sd[a-z][a-z]", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"

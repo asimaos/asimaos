@@ -1,0 +1,35 @@
+#!/usr/bin/bash
+# Asima OS: run one program with the OS's own areas of the pool mounted where Asima OS's services
+# expect them, in the program's own mount namespace (its unit's PrivateMounts=yes, or unshare -m).
+# The running system itself never has them mounted (the disk guard's third layer, D73): a mistake,
+# a careless script or a command that walks every folder can't reach them.
+#
+#   /run/initramfs/slots      @slots      the OS images (read-only; updates remount it in their namespace)
+#   /run/initramfs/data       @data       /etc's changes and the start-up's flags
+#   /run/initramfs/reserve    @reserve    the 2 GB emergency reserve
+#   /run/asimaos-snapshots    @snapshots  the snapshots
+#
+#   asimaos-pool PROGRAM [ARGS...]
+#
+# On the live system (no pool) it only runs PROGRAM.
+set -euo pipefail
+export PATH=/usr/bin   # the real tools: Asima OS's own programs never go through the disk guard (asimaos-guard)
+[[ $# -gt 0 ]] || { echo "usage: asimaos-pool PROGRAM [ARGS...]" >&2; exit 2; }
+# Never in the system's own namespace: there they would stay mounted for everyone.
+if [[ $(readlink /proc/self/ns/mnt) == "$(readlink /proc/1/ns/mnt)" ]]; then
+    echo "asimaos-pool: needs a mount namespace of its own (PrivateMounts=yes, or unshare -m)" >&2
+    exit 2
+fi
+pool=$(findmnt -nvo SOURCE --mountpoint /var 2>/dev/null || true)
+if [[ -b ${pool} && $(findmnt -nvo FSTYPE --mountpoint /var) == btrfs ]]; then
+    area() {  # SUBVOLUME MOUNTPOINT ro|rw
+        mountpoint -q "$2" && return 0
+        mkdir -p "$2"
+        mount -t btrfs -o "$3,noatime,compress=zstd:3,subvol=/$1" "${pool}" "$2"
+    }
+    area @slots /run/initramfs/slots ro
+    area @data /run/initramfs/data rw
+    area @reserve /run/initramfs/reserve rw
+    area @snapshots /run/asimaos-snapshots rw
+fi
+exec "$@"
