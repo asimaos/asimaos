@@ -142,7 +142,7 @@ void ManagerEngine::loadSystem()
                        QStringLiteral("org.freedesktop.UPower.KbdBacklight"), QDBusConnection::systemBus());
     const QDBusReply<int> kbdMax = kbd.call(QStringLiteral("GetMaxBrightness"));
     const QDBusReply<int> kbdNow = kbd.call(QStringLiteral("GetBrightness"));
-    // RGB lights are Asima Gaming's; the Display page only points there when there are some.
+    // RGB lights are set up in Setup Asima; the Display page only points there when there are some.
     int rgbLights = 0;
     const QDir leds(QStringLiteral("/sys/class/leds"));
     for (const QString &led : leds.entryList(QDir::Dirs | QDir::System | QDir::NoDotAndDotDot)) {

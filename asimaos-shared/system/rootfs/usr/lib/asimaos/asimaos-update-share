@@ -1,7 +1,7 @@
 #!/usr/bin/bash
-# Asima Maintenance: shares one update file with other Asima OS computers on this network (Stable
+# Asima OS Manager: shares one update file with other Asima OS computers on this network (Stable
 # 1.12, D62), run as a user unit that ends after an hour (asimaos-update-share, started by Asima
-# Maintenance's Versions page).
+# OS Manager's Versions page).
 # Update files are signed: the other computer checks the file like any other, so the network needs
 # no trust. The file is announced with Avahi (mDNS) and served over HTTP on port 47215, which
 # Shield lets in on home and developer networks only.

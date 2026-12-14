@@ -98,7 +98,6 @@ void MaintenanceEngine::loadDemoExtras()
                                                  item({{"name", "plasmalogin.service"}, {"seconds", 0.6}})}}});
     m_timers = {
         item({{"id", "snapshot"}, {"title", tr("Snapshot of your files")}, {"every", tr("Every day")}, {"last", tr("Today, 03:12")}, {"next", tr("Tomorrow, 03:05")}}),
-        item({{"id", "backup"}, {"title", tr("Backup")}, {"every", tr("Every day")}, {"last", tr("Yesterday, 21:04")}, {"next", tr("Today, 21:00")}}),
         item({{"id", "scrub"}, {"title", tr("Disk check (scrub)")}, {"every", tr("Every week")}, {"last", tr("Monday, 02:00 · no errors")}, {"next", tr("Next Monday")}}),
         item({{"id", "balance"}, {"title", tr("Free-space balance")}, {"every", tr("Every month")}, {"last", tr("1 Nov")}, {"next", tr("1 Dec")}}),
         item({{"id", "ssd-audit"}, {"title", tr("Disk health log")}, {"every", tr("Every week")}, {"last", tr("Monday, 02:40")}, {"next", tr("Next Monday")}}),
@@ -192,7 +191,6 @@ void MaintenanceEngine::readTimers()
 {
     static const QList<std::tuple<const char *, const char *, const char *>> known{
         {"snapshot", QT_TR_NOOP("Snapshot of your files"), QT_TR_NOOP("Every day")},
-        {"backup", QT_TR_NOOP("Backup"), QT_TR_NOOP("Every day, once one is set up")},
         {"scrub", QT_TR_NOOP("Disk check (scrub)"), QT_TR_NOOP("Every week, on the charger")},
         {"balance", QT_TR_NOOP("Free-space balance"), QT_TR_NOOP("Every month, on the charger")},
         {"ssd-audit", QT_TR_NOOP("Disk health log"), QT_TR_NOOP("Every week")},

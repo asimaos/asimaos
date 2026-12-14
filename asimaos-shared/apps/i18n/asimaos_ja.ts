@@ -3414,17 +3414,17 @@
     </message>
     <message>
         <location filename="../asimaos-manager/DisplayPage.qml" line="119"/>
-        <source>RGB lighting is in Asima Gaming</source>
+        <source>RGB lighting is set up in Setup Asima</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../asimaos-manager/DisplayPage.qml" line="120"/>
-        <source>The colour of the lights on this device and its controllers is set there.</source>
+        <source>OpenRGB looks after the colour of the lights on this device and its controllers.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../asimaos-manager/DisplayPage.qml" line="121"/>
-        <source>Open Asima Gaming</source>
+        <source>Open Setup Asima</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5046,7 +5046,7 @@ It unlocks your disk if you forget the passphrase. Keep it away from the compute
     </message>
     <message>
         <location filename="../asimaos-manager/HealthPage.qml" line="248"/>
-        <source>Copy your files to another disk now and replace this one. Asima OS Manager&apos;s backup does it for you.</source>
+        <source>Copy your files to another disk now and replace this one. Setup Asima can suggest a backup app for another drive.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
@@ -10279,7 +10279,7 @@ Install it only if you know and trust who made it. Afterwards this computer take
     </message>
     <message>
         <location filename="../asimaos-manager/SecurityPage.qml" line="35"/>
-        <source>Changes here need the Asima OS Manager service (asimaos-maintenanced), which comes with the next system build.</source>
+        <source>Changes here need the Asima OS Manager service (asimaos-maintenanced), which isn&apos;t available on this computer.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

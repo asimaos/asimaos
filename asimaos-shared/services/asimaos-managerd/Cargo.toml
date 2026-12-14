@@ -1,6 +1,6 @@
 [package]
 name = "asimaos-managerd"
-description = "Asima Manager service: Shield firewall, battery charge limit, lighting, sign-in settings (io.github.asimaos.Manager1)"
+description = "Asima OS Manager device service: Shield firewall, battery charge limit, sign-in settings (io.github.asimaos.Manager1)"
 version.workspace = true
 edition.workspace = true
 

@@ -1,7 +1,7 @@
-# Asima OS Manager (D69): Asima Maintenance and Asima Manager in one app, with Asima Dev's disk use,
-# ports and graphics card for virtual machines. Its engines: ManagerEngine (Backend), the
-# fingerprint and face sign-in (Fingerprint, Face), MaintenanceEngine (Maintenance) and HostEngine
-# (Host); the system services stay split as they are (D57).
+# Asima OS Manager (D69): this computer and its system in one app, with disk use, ports and the
+# graphics card for virtual machines. Its engines: ManagerEngine (Backend), the fingerprint and
+# face sign-in (Fingerprint, Face), MaintenanceEngine (Maintenance) and HostEngine (Host); the
+# system services stay split as they are (D57).
 qt_add_executable(asimaos-manager
     src/main.cpp
     src/managerengine.h

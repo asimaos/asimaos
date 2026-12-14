@@ -1,7 +1,7 @@
-// Asima OS Manager (D69): this computer and its system in one app: the pages of Asima Maintenance
-// (health, versions, security, snapshots, system changes, reset) and of the earlier Asima Manager
-// (power and battery, display, sign-in with face and fingerprint, hardware, Shield), with Asima
-// Dev's disk use, ports and graphics card for virtual machines.
+// Asima OS Manager (D69): this computer and its system in one app: the system pages (health,
+// versions, security, snapshots, system changes, reset) and device pages (power and battery,
+// display, sign-in with face and fingerprint, hardware, Shield), with disk use, ports and the
+// graphics card for virtual machines.
 //   asimaos-manager [--page PAGE]       home, overview, health, versions, snapshots, changes, power,
 //                                       display, hardware, storage, security, biometrics, shield,
 //                                       ports, reset

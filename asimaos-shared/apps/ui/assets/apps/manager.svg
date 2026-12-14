@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Asima Manager: settings sliders on the Asima Blue tile -->
+  <!-- Asima OS Manager: settings sliders on the Asima Blue tile -->
   <defs>
     <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="64" y2="64">
       <stop offset="0" stop-color="#38BDF8"/>

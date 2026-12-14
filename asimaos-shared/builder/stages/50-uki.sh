@@ -16,7 +16,7 @@ USRHASH="$(cat "${OUT}/usrhash_${V}.txt")"
 # bdev_allow_write_mounted=0 (the disk guard's first layer, Linux 6.8 and later): no program, root
 # included, may write to a disk or partition while a file system on it is mounted (the pool, the
 # ESP while a service has it open); Asima OS's own services change files through the file system,
-# never the device (asimaos-internal/notes/guard.md).
+# never the device (see the architecture's "disk guard" section).
 # ASIMAOS_CMDLINE_EXTRA (the edition's asimaos.conf): options only that edition needs.
 CMDLINE="root=tmpfs rootflags=mode=0755 asimaos.version=${V} asimaos.usrhash=${USRHASH} rw panic=10 efi_pstore.pstore_disable=0 systemd.gpt_auto=0 bdev_allow_write_mounted=0 lsm=landlock,lockdown,yama,integrity,apparmor,bpf${ASIMAOS_CMDLINE_EXTRA:+ ${ASIMAOS_CMDLINE_EXTRA}} quiet splash plymouth.ignore-serial-consoles console=ttyS0 console=tty0"
 

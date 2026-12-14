@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import Asima.Ui
 
 // The screen settings the desktop keeps, one click away, and the laptop keyboard light. RGB lighting
-// lives in Asima Gaming (D34); this page only points there on devices that have such lights.
+// is set up in Setup Asima (D69); this page only points there on devices that have such lights.
 DPage {
     id: page
     title: qsTr("Display")
@@ -116,8 +116,8 @@ DPage {
         visible: (page.dsp.rgbLights || 0) > 0
         Layout.fillWidth: true
         tone: "info"
-        title: qsTr("RGB lighting is in Asima Gaming")
-        text: qsTr("The colour of the lights on this device and its controllers is set there.")
-        DButton { text: qsTr("Open Asima Gaming"); variant: "secondary"; onClicked: Backend.openApp("asimaos-gaming --page lighting") }
+        title: qsTr("RGB lighting is set up in Setup Asima")
+        text: qsTr("OpenRGB looks after the colour of the lights on this device and its controllers.")
+        DButton { text: qsTr("Open Setup Asima"); variant: "secondary"; onClicked: Backend.openApp("asimaos-setup-asima --page maintenance") }
     }
 }

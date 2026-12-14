@@ -1,6 +1,6 @@
 [package]
 name = "asimaos-maintenanced"
-description = "Asima Maintenance service: health, Secure Boot and disk keys, snapshots and backups, /etc restore, reset (io.github.asimaos.Maintenance1)"
+description = "Asima OS Manager system service: health, Secure Boot and disk keys, snapshots, /etc restore, reset (io.github.asimaos.Maintenance1)"
 version.workspace = true
 edition.workspace = true
 

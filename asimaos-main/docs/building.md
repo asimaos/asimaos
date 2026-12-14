@@ -106,11 +106,11 @@ python3 ../asimaos-testbed/main/boot-test.py    # QEMU tests, see below
 | `--secureboot` | The same with Secure Boot enforced: OVMF with Microsoft's keys plus the build's certificate in db |
 | `--iso` | The live session → encrypted install → the installed system → restart |
 | `--iso --plain` | The same without encryption (D9) |
-| `--iso --update V2 V3` | After the encrypted install: a power cut while updating to V2, then V2 again; a kernel crash and a freeze during V2's trial starts (hardware watchdog); start the backup once, go back and forward; the broken V3 must fall back by itself; Asima Maintenance lists the failed starts and the crash |
+| `--iso --update V2 V3` | After the encrypted install: a power cut while updating to V2, then V2 again; a kernel crash and a freeze during V2's trial starts (hardware watchdog); start the backup once, go back and forward; the broken V3 must fall back by itself; Asima OS Manager lists the failed starts and the crash |
 | `--trust` | Firmware that trusts only Microsoft's 2023 CA, the Asima OS key as a MOK, a TPM: lockdown, the signed NVIDIA driver, the start-up keyboard layout, TPM unlock with the pcrlock policy (D43/D60: PCR 4+7, and PCR 11 where the boot image measures it), automatically and with a PIN where set up; Asima Rescue and the running system can't unseal |
 | `--repair` | The ESP formatted and an account deleted after a snapshot; `asimaos-repair --install-this-version` from the USB stick; it starts again with the stick's version, the account back and the files kept |
 | `--own-keys` | Own Secure Boot keys: prepared with Secure Boot on, the Platform Key cleared (Setup Mode, as the person does in the firmware), the keys written, then a start with Secure Boot on |
-| `--reset` | Reset settings (the system's and a person's settings back to the defaults at the start), then the factory reset staged in Asima Maintenance and run at the start |
+| `--reset` | Reset settings (the system's and a person's settings back to the defaults at the start), then the factory reset staged in Asima OS Manager and run at the start |
 | `--rescue` | Asima Rescue unlocks the disk and reinstalls from a USB drive |
 | `--flathub` | Flathub out of the box: an app installs and starts (the VM needs the internet) |
 | `--menu-shot` | A picture of the disk image's start menu |

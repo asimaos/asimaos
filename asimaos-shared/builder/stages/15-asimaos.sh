@@ -272,7 +272,7 @@ find "${ROOT}/usr" -xdev -type f -perm -2000 -printf '  group only: /usr/%P\n' |
 (( ${#SUID[@]} <= 13 )) || die "${#SUID[@]} programs get root rights by themselves (at most 13 expected)"
 
 step "Disk guard: the commands people type never change the running system's own disk, start-up or sign-in"
-# The guard's friendly front (asimaos-guard; asimaos-internal/notes/guard.md): /usr/local/bin comes
+# The guard's friendly front (asimaos-guard; see the architecture's "disk guard" section): /usr/local/bin comes
 # first in the PATH of people's shells and of sudo. Asima OS's own programs never go through it
 # (asimaos-official, 11 December 2026): system services run with PATH=/usr/bin
 # (system.conf.d/20-asimaos-guard.conf), Asima OS's scripts set it, and the apps' privileged helpers

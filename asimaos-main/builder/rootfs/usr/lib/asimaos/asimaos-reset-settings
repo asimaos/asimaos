@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Asima OS: Asima Maintenance → System changes → "Reset settings", the person's part. The
+# Asima OS: Asima OS Manager → System changes → "Reset settings", the person's part. The
 # desktop goes back to plain KDE as shipped (D48): its settings, those of the apps that come with
 # Asima OS, and the add-ons installed since (themes, colour schemes, icons, cursors,
 # wallpapers, widgets, KWin scripts, Dolphin's service menus). Nothing is deleted: the old files

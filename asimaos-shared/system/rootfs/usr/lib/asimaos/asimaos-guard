@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Asima OS disk guard: the friendly front of the guard (asimaos-internal/notes/guard.md, layer 4).
+# Asima OS disk guard: the friendly front of the guard (see the architecture's "disk guard" section).
 # It stands in front of the tools that can destroy the system in one line (/usr/local/bin/<tool> →
 # this script, made in builder/stages/15-asimaos.sh) and steps in only when they point at the
 # running system's own disk, its start-up or its sign-in:

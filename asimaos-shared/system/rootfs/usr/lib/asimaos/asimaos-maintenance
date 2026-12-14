@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # Asima OS self-maintenance (docs/architecture.md §12). Results go to /var/lib/asimaos/maintenance/NAME.json,
-# shown by Asima Maintenance (Health).
+# shown by Asima OS Manager (Health).
 #
 #   asimaos-maintenance scrub     weekly, on AC power: reads every block and checks it; metadata is
 #                                repaired from its second copy; damaged files are listed so they
@@ -9,7 +9,7 @@
 #   asimaos-maintenance ssd       weekly: every built-in disk's health from SMART (an SSD's wear and
 #                                data written; errors: NVMe media errors, or a hard disk's
 #                                reallocated and pending sectors), and a line per disk in
-#                                disk-history, so Asima Maintenance shows the trend
+#                                disk-history, so Asima OS Manager shows the trend
 set -u
 export PATH=/usr/bin   # the real tools: Asima OS's own programs never go through the disk guard (asimaos-guard)
 OUT=/var/lib/asimaos/maintenance

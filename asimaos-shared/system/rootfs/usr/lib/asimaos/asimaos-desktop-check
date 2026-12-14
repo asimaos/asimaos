@@ -3,7 +3,7 @@
 # covers a version that can't start; this covers one whose desktop keeps failing after the login
 # screen. During the first sessions of a new version it watches for ten minutes: when the desktop
 # shell or the window manager crashes again and again, or three sessions in a row ended within
-# two minutes, Asima Maintenance opens on its Versions page and offers going back to the backup.
+# two minutes, Asima OS Manager opens on its Versions page and offers going back to the backup.
 # Once a session ran ten good minutes, the version is settled for this person. The desktop's own
 # programs are watched: KDE Plasma's shell and KWin (Asima OS), COSMIC's compositor, panel and
 # session (Asima OS Cosmic LTS).

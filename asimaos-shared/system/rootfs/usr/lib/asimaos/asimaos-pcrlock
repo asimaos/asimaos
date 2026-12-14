@@ -7,7 +7,7 @@
 #
 #   asimaos-pcrlock refresh          bring the policy up to date with what may start (does nothing
 #                                   when TPM unlock uses no pcrlock policy here)
-#   asimaos-pcrlock refresh --init   the same, also when there is no policy yet (Asima Maintenance,
+#   asimaos-pcrlock refresh --init   the same, also when there is no policy yet (Asima OS Manager,
 #                                   before systemd-cryptenroll --tpm2-pcrlock=)
 #   asimaos-pcrlock remove           delete the policy (TPM unlock switched off)
 #

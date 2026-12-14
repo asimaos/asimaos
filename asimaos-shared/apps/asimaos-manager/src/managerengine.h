@@ -16,7 +16,7 @@ class ServiceClient;
 
 // Data and actions behind Asima OS Manager: the settings of this computer. Power modes and battery
 // care, the display and keyboard light, sign-in with face and fingerprint, the hardware, and
-// Asima Shield. RGB lighting is in Asima Gaming and Android apps in Setup Asima (D34).
+// Asima Shield. RGB lighting and Android apps are set up in Setup Asima (D69).
 //
 // System mode: reads what the hardware and session expose without root (sysfs, power-profiles,
 // UPower). Settings that need root go to asimaos-managerd (io.github.asimaos.Manager1), authorised by
@@ -78,7 +78,7 @@ public:
     Q_INVOKABLE void refreshMonitors();
     Q_INVOKABLE void openSettings(const QString &module);
     Q_INVOKABLE void copyReport();
-    // Opens another Asima OS app, e.g. "asimaos-gaming --page lighting".
+    // Opens another Asima OS app, e.g. "asimaos-setup-asima --page maintenance".
     Q_INVOKABLE void openApp(const QString &command);
     // Asima Hub is never part of the system (D3) and Asima OS Manager never goes online (D2): this
     // only opens the Hub's always-latest download in the browser; Asima App Center installs the file (D39, D56).

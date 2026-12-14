@@ -7,23 +7,22 @@ copied or forked.
 
 ## The apps
 
-**Similar jobs together in one app (D57).** Each app looks after one area (updates, maintenance,
-this computer's settings, gaming, development, software), and a new feature goes into the app that
-already does similar work. An app that needs root has a system service of its own, so a change to one
-app or its service never touches another.
+**Similar jobs together in one app (D57, D69).** Each app looks after one area, and a new feature
+goes into the app that already does similar work. Asima OS Manager combines this computer and its
+installed system; Setup Asima owns every outside set-up. The privileged system services remain
+separate behind the app, so a change to one service never touches another.
 
 | App | Where | Job |
 | --- | --- | --- |
-| [Asima Updater](#asima-updater) (`asimaos-updater`, `asimaos-updaterd`) | `/usr` | Update files: install, reinstall (the versions moved to Asima Maintenance, D58). Never looks for updates online (D2) |
-| [Asima Maintenance](#asima-maintenance) (`asimaos-maintenance`, `asimaos-maintenanced`) | `/usr` | Health, the versions in the start menu, Secure Boot and the disk's keys, snapshots and backups, changed system files, disk use and limits, the problem report, factory reset |
-| [Asima Manager](#asima-manager) (`asimaos-manager`, `asimaos-managerd`, `asimaos-faced`) | `/usr` | This computer's settings: power and battery, display and keyboard light, fingerprint and face, hardware, Asima Shield (the firewall) |
-| [Asima Gaming](#asima-gaming) (`asimaos-gaming`, `asimaos-gamingd`) | `/usr` | Power mode and CPU scheduler for games, controllers, a handheld's own controls, RGB lighting (D34) |
-| [Asima Dev](#asima-dev) (`asimaos-dev`) | `/usr` | Containers, virtual machines with a graphics card of their own, their disk use and limits, the developer tools' set-up; runs as you, so it has no service |
-| [Asima App Center](#asima-app-center) (`asimaos-appcenter`) | `/usr` | Every kind of software for Linux: Flatpak, Snap, AppImage, Android, Windows, containers, Nix, Homebrew, Python, Node.js, Rust, Go, Conda (D56); with Asima Hub, the only app that goes online |
-| [Asima Hub](#asima-hub) (`io.github.asimaos.Hub`) | Its own repository; Windows and Linux; **never preinstalled** (D3) | The same on every PC (D75): either edition's ISO with a PC check, the USB stick, update files, the news |
+| [Asima Updater](#asima-updater) (`asimaos-updater`, `asimaos-updaterd`) | `/usr` | Update files: install and reinstall. It never looks for updates online (D2) |
+| [Asima OS Manager](#asima-os-manager) (`asimaos-manager`; services `asimaos-maintenanced`, `asimaos-managerd`, `asimaos-faced`) | `/usr` | This computer and its installed system: status, health, versions, security, sign-in, snapshots, power, display, hardware, disk use, protection, ports and reset (D69) |
+| [Setup Asima](#setup-asima) (`asimaos-setup-asima`) | `/usr` | Every set-up that brings something in from outside: apps, developer tools, containers, virtual machines, Windows and Android programs, the desktop look and maintenance suggestions (D69, D74) |
+| [Asima App Center](#asima-app-center) (`asimaos-appcenter`) | `/usr` | Installing and removing software from its supported catalogues; set-ups belong to Setup Asima (D69) |
+| [Asima Gaming](#asima-gaming) (`asimaos-gaming`, `asimaos-gamingd`) | `/usr` | Game settings and profiles, controllers and a handheld's own controls (D69) |
+| [Asima Rescue](#asima-rescue) (`EFI/Asima/asimaos-rescue.efi`) | The ESP | The repair system, entirely in RAM; a reset or erase asks for proof of ownership (D70) |
+| [Asima Hub](#asima-hub) (`io.github.asimaos.Hub`) | Its own repository; Windows and Linux; **never preinstalled** (D3) | The same on every PC (D75): either edition's ISO with a PC check, the USB stick, update files and the news |
 | [Asima OS Installer](#asima-os-installer) (`asimaos-installer`) | The ISO only | Whole-disk installation: only what can't change later (D59) |
 | [The set-up](#the-set-up-asimaos-setup-d59) (`asimaos-setup`) | `/usr` | The first start after an installation or factory reset: language, keyboard, time zone, computer name, account (D59) |
-| [Asima Rescue](#asima-rescue) (`EFI/Asima/asimaos-rescue.efi`) | The ESP | The repair system, entirely in RAM |
 | [The password dialog](#the-asima-os-password-dialog-asimaos-polkit-agent-d37) (`asimaos-polkit-agent`) | `/usr` | Approving admin tasks, with fingerprint and face buttons (D37) |
 
 ## Stack
@@ -33,7 +32,7 @@ app or its service never touches another.
 | UI | **Qt 6 + QML** (Qt Quick, Controls "Basic" as the neutral base) | Plasma is built on Qt 6, so the apps add almost nothing to the image and integrate with the desktop (file dialogs, icons, colour scheme). |
 | Design system | **Asima UI** (`ui/`, QML module `Asima.Ui`) | One look for every Asima OS app: modern, calm, readable; independent of the Plasma theme, but follows its light/dark setting. |
 | App logic | C++ (`<app>/src/`), shared plumbing in `common/` (service client, power modes, device readings and the sample devices) and `sysinfo/` (hardware facts) | Small glue: exposes data and actions to QML. |
-| Privileged work | **One service per app** (Rust, zbus, polkit; `services/`): `asimaos-updaterd`, `asimaos-maintenanced`, `asimaos-managerd`, `asimaos-gamingd`, plus `asimaos-faced` for face sign-in. They share `asimaos-svc` (polkit checks, system paths, snapshots, ending after five quiet minutes) and `asimaos-update` (the update format and the start menu) | Built and tested on a private D-Bus bus. GUIs never run as root; every privileged action is a D-Bus call authorised by polkit for the caller. Status comes back as one JSON string, so the GUIs read it straight into QML. One service per app (D27): a change to one never touches another. |
+| Privileged work | **Separate services behind the current apps** (Rust, zbus, polkit; `services/`): `asimaos-updaterd`, `asimaos-maintenanced`, `asimaos-managerd`, `asimaos-gamingd`, plus `asimaos-faced` for face sign-in. They share `asimaos-svc` (polkit checks, system paths, snapshots, ending after five quiet minutes) and `asimaos-update` (the update format and the start menu) | Built and tested on a private D-Bus bus. GUIs never run as root; every privileged action is a D-Bus call authorised by polkit for the caller. Status comes back as one JSON string, so the GUIs read it straight into QML. The D69 app re-cut kept the system services split, so a change to one service never touches another. |
 | Build | `apps/build.sh` (rootless container, pinned snapshot) | Same toolchain as the OS image; no sudo. |
 
 The desktop keeps KDE's standard look (D48). Asima UI is the apps' own design system: Asima blue
@@ -43,7 +42,7 @@ The desktop keeps KDE's standard look (D48). Asima UI is the apps' own design sy
 
 1. **Plain words first.** "Go back to this version", not "Set default boot entry". Technical detail goes in subtitles and tooltips.
 2. **One owner per setting.** Every setting has exactly one owner: a daemon or Plasma. An Asima OS app changes it only through that owner's own interface (the power mode through power-profiles-daemon, just like Plasma's battery applet; the keyboard light through UPower), never by keeping a copy. Where Plasma has the full settings page (display layout, network, sleep timers), the app links there.
-3. **Similar jobs together in one app (D57).** Each app looks after one area (updates, maintenance, settings, gaming, development, software); a new feature goes into the app that already does similar work, and a new app comes only for a new kind of job.
+3. **Similar jobs together in one app (D57, D69).** Each app looks after one area (updates, this computer and its system, set-ups, gaming or software); a new feature goes into the app that already does similar work, and a new app comes only for a new kind of job.
 4. **Calm by default.** A healthy system looks healthy: green status, little text. Colour is reserved for state (ok, warning, error) and for the one primary action on a screen.
 5. **Every action gives feedback.** Progress for anything slower than ~100 ms, a toast when done, a clear error with a next step when not.
 6. **Destructive means deliberate.** Destructive actions use the danger colour, explain exactly what is lost, and need a typed confirmation (factory reset: type `RESET`).
@@ -68,7 +67,7 @@ The desktop keeps KDE's standard look (D48). Asima UI is the apps' own design sy
 
 Light/dark follows Plasma's colour scheme automatically (`Theme.mode = "system"`).
 
-**App icons** (`ui/assets/make-app-icons.py`): every Asima OS app has a white symbol on the Asima Blue tile of the Asima OS mark: Updater (an update arriving), Maintenance (a wrench), Manager (settings sliders), Gaming (a game controller), Dev (code brackets). The installer and update files keep the mark itself, which is also the OS logo (`LOGO=asimaos`).
+**App icons** (`ui/assets/make-app-icons.py`): every Asima OS app has a white symbol on the Asima Blue tile of the Asima OS mark: Updater (an update arriving), Asima OS Manager (settings sliders), Setup Asima (a wrench and setup symbol), App Center (software shelves), Gaming (a game controller) and Rescue (a recovery shield). The installer and update files keep the mark itself, which is also the OS logo (`LOGO=asimaos`).
 
 ### Components
 
@@ -99,13 +98,13 @@ Plurals: source strings mark regular English plurals as `%n file(s)`. Asima UI i
 ## Asima Updater
 
 Choosing an update file and installing it, nothing else, so it can stay unchanged while the other apps grow (Stable 1.12: release notes and what changed are Asima Hub's). The versions in the
-start menu moved to [Asima Maintenance](#asima-maintenance) in Stable 1.12 (D58).
+start menu moved to [Asima OS Manager](#asima-os-manager) in Stable 1.12 (D58).
 
 | Page | Shows | Actions (all through `asimaos-updaterd`) |
 | --- | --- | --- |
-| Updates | Installed version; drop zone; a chosen file's checks, shown only when one needs attention (signature, newer, free space, power, a game or VM running); step-by-step progress; restart. Stable 1.12: the Updater only installs; what's new is in Asima Hub | Verify file, install, reinstall this version, restart; "Versions" opens Asima Maintenance's Versions page |
+| Updates | Installed version; drop zone; a chosen file's checks, shown only when one needs attention (signature, newer, free space, power, a game or VM running); step-by-step progress; restart. Stable 1.12: the Updater only installs; what's new is in Asima Hub | Verify file, install, reinstall this version, restart; "Versions" opens Asima OS Manager's Versions page |
 
-No page checks for updates online (decision D2): updates come from files (from Asima Hub, the separate online Flatpak, a USB stick, or another Asima OS PC on the local network through Asima Maintenance). The sidebar footer names the version that starts next, or the backup.
+No page checks for updates online (decision D2): updates come from files (from Asima Hub, the separate online Flatpak, a USB stick, or another Asima OS PC on the local network through Asima OS Manager). The sidebar footer names the version that starts next, or the backup.
 
 ### Service contract: `io.github.asimaos.Updater1` (system bus, `asimaos-updaterd`)
 
@@ -127,38 +126,40 @@ No page checks for updates online (decision D2): updates come from files (from A
 
 Without the service (or outside Asima OS), Asima Updater shows read-only facts or the demo and says that changes need the service.
 
-## Asima Maintenance
+## Asima OS Manager
 
-Looking after the installed system.
+One app for this computer and its installed system (D69). The system pages use
+`asimaos-maintenanced`; the device and sign-in pages use `asimaos-managerd` and `asimaos-faced`.
+Those service identifiers remain valid technical names.
+
+### The installed system
 
 | Page | Shows | Actions (all through `asimaos-maintenanced`) |
 | --- | --- | --- |
-| Overview | Status hero, storage, security, last backup, snapshots, Flatpak apps, recent activity; Asima Hub | Run health check, open Asima App Center (which has the Flatpak clean-up since D56) and Asima Updater, get Asima Hub (Asima App Center fetches it from its own source, `--set-up asimahub`: no web address in Maintenance, D54 as changed on 2026-12-03) or open it |
-| Health | Score ring, checks; each disk over time (Stable 1.12: an SSD's wear with a chart and the years left at this pace, errors since Asima OS began watching, the disk's own verdict); the last start (systemd-analyze: each step, the slowest services); the automatic maintenance with its last and next runs; failed starts and crashes, each marked "fixed since" once a later start worked | Run full check; "Clear old results"; when maintenance runs (any time, at night 01:00–04:00, in the evening 19:00–22:00: drop-ins for the timers) and "Back up only on the charger" (the automatic run only) |
+| Overview | Status hero, storage, security, snapshots, Flatpak apps and recent activity; Asima Hub | Run a health check, open Asima App Center or Asima Updater, and get or open Asima Hub through App Center (no fixed web address in this app) |
+| Health | Score ring, checks; each disk over time (Stable 1.12: an SSD's wear with a chart and the years left at this pace, errors since Asima OS began watching, the disk's own verdict); the last start (systemd-analyze: each step, the slowest services); the automatic maintenance with its last and next runs; failed starts and crashes, each marked "fixed since" once a later start worked | Run full check; "Clear old results"; choose when maintenance runs (any time, at night 01:00–04:00, or in the evening 19:00–22:00) |
 | Versions (from Asima Updater, Stable 1.12) | The start menu's current, backup and failed versions with their boot status; a version that didn't finish starting (D58) with what happened; the settings rollback planned for the next start | Make current (go back or forward), start once, "Try it again" and "Keep this one" (D58); the start menu at every start or only while a key is held (Stable 1.12, the default: systemd-boot's `timeout menu-hidden`); the order of Asima OS's own entries, Current, Backup and Asima Rescue, with Up and Down (2026-12-02: the one on top starts by itself; an update's new version goes first until it has started once; nothing about other systems, whose order is the firmware's, D64); updates on this network (Stable 1.12, D62: share an update file for an hour, the user unit `asimaos-update-share` with Avahi `_asimaos-update._tcp` and HTTP on port 47215, open in Shield's home and developer zones; or find one another PC shares, download it and hand it to Asima Updater; the files are signed, so the network needs no trust); Asima Rescue on a USB stick (Stable 1.12: the stick is erased, gets the boot loader and Rescue's signed image, and starts Rescue at once; Rescue then finds the computer's own disk by its partitions); opened by the sign-in safety net with `--trouble VERSION` |
 | Security | Secure Boot with the Asima OS key, own Secure Boot keys in the firmware (prepare, Setup Mode, write; the saved certificates to keep or leave out), other approved keys (earlier builds', another system's), disk encryption, automatic unlock (TPM), recovery key, system protection (dm-verity, lockdown, security modules, the firmware's revocation list through Discover's firmware updates) | Set up Secure Boot (one-time code for the blue MOK screen, D16), retire chosen old keys (removed and blocked in MOKX, one code for both questions on the blue screen), restart to firmware settings, set up automatic unlock (D10), or unlock with a PIN instead (D49: the optional way; change the PIN, switch between the two, turn off), change the disk passphrase, make a new recovery key (shown once; the old one stops working, because keys are never stored) |
-| Snapshots & Backup | Daily and pre-update snapshots; backup destination, schedule, last run, restore test; on an encrypted disk, when the encryption header was last copied (each backup keeps a LUKS2 header copy, tag `asimaos-disk-header`, the newest 4) | Open snapshots in Dolphin, files or a folder back from a snapshot (Stable 1.12: picked in KDE's file dialog in `/home/.snapshots/<stamp>/<name>`, copied to their place; what is there now stays and the copy's name says the snapshot's date), snapshot now, delete a snapshot or clean up all but the newest (the set from before the newest update stays; asked first), back up now, set up / change the destination |
+| Snapshots | Daily and pre-update snapshots, and the files or folders they contain | Open snapshots in the file manager, restore a file or folder, take a snapshot now, or delete snapshots while keeping the newest set (asked first) |
 | System changes | **Reset settings** for everyone: the system's settings and the person's desktop and preinstalled apps' settings back to this version's defaults; then every `/etc` file that differs from factory (changed/added/removed) with a diff | Reset settings: confirmed, then the computer restarts; the initramfs restores `/etc` (kept: the accounts, the computer's name, language, keyboard and time zone, networks, SSH host keys, added certificates, backups, VMs and the card kept for them, the snaps' mounts) and `asimaos-reset-settings.service` moves the person's KDE and app settings and the add-ons installed since (themes, colour schemes, icons and cursors, wallpapers, widgets, KWin scripts, service menus), so the desktop is plain KDE again (D48) (`~/.config/*rc` and the like, but the language, keyboard layouts, input methods, Plasma Vaults and KDE Wallet settings) to `~/.local/share/asimaos/old-settings/<date>/` before the login screen. A copy of `/etc`'s changes goes to `@data/old-settings/`; the newest three of each are kept. Flatpak apps (`~/.var/app`) and other installed apps are never touched. One file: restored at the next start, never under a running system |
-| Reset | One reset (D13): back to a fresh installation of the current version, as if just installed; exactly what is deleted (everything) and kept (the current OS) | On an encrypted disk, the fresh system's disk passphrase first, authorised with the current passphrase (the fresh system's set-up asks for the account, D59); then the new recovery key (shown once); then typed `RESET`. Runs in the initramfs at the next start (D12, fast) |
+| Reset | One reset (D13): back to a fresh installation of the current version, as if just installed; exactly what is deleted (everything) and kept (the current OS) | D70 proof first: on an encrypted disk, the current passphrase or recovery key; on a plain disk, an installed administrator's password. Then the fresh system's passphrase and recovery key, and typed `RESET`. Runs in the initramfs at the next start (D12, fast) |
 
 ### Service contract: `io.github.asimaos.Maintenance1` (system bus, `asimaos-maintenanced`)
 
 | Member | Kind | Polkit action |
 | --- | --- | --- |
-| `Status() → s` (JSON: version, storage, security, snapshots, backup with the restore state, the snapshot schedule, failed starts and kernel crashes (each with `resolved`: a later start worked), Rescue, reset, scheduled `/etc` restores, a scheduled settings reset; `versions`, `unfinished` and `settingsRollback`: the start menu, as Asima Updater's Status lists it) | method | none (read-only) |
+| `Status() → s` (JSON: version, storage, security, snapshots, the snapshot schedule, failed starts and kernel crashes (each with `resolved`: a later start worked), Rescue, reset, scheduled `/etc` restores, a scheduled settings reset; `versions`, `unfinished` and `settingsRollback`: the start menu, as Asima Updater's Status lists it) | method | none (read-only) |
 | `SetDefaultVersion(s version, b once)` (moved from Asima Updater, Stable 1.12) | method | `io.github.asimaos.maintenance.versions` (auth_admin_keep): once = `bootctl set-oneshot` on its start menu entry; otherwise it becomes "current": the backup swaps with the current; a version that didn't finish starting, or a failed update, gets five new tries ("Try it again", which also calls off a settings rollback planned for it); the backup while the current didn't finish starting becomes current and the other the failed update ("Keep this one", D58). Refused while an update is being written (the shared lock `/run/lock/asimaos-start-menu.lock`) |
 | `ClearHealthHistory() → u` | method | `io.github.asimaos.maintenance.health` (auth_admin_keep): forgets the recorded failed starts and kernel crashes; returns how many |
 | `RunHealthCheck() → s` (JSON checks: system-files, boot, space, filesystem, services, secure-boot, reserve, and scrub / ssd / disks once those timers have run; `disks` fails when a disk says it is failing or its errors grew since Asima OS began watching it) | method | none |
 | `SnapshotNow() → s name` | method | `io.github.asimaos.maintenance.backup` |
 | `DeleteSnapshot(s id)` | method (`home/<stamp>` or `update/<version>`; the set from before the newest update stays) | `io.github.asimaos.maintenance.backup` |
 | `CleanUpSnapshots() → u count` | method (all but the newest `/home` snapshot and the newest update's set) | `io.github.asimaos.maintenance.backup` |
-| `SetMaintenanceWindow(s any\|night\|evening, b pluggedIn)` (Stable 1.12) | method | `io.github.asimaos.maintenance.backup`: drop-ins for the self-maintenance timers in `/etc/systemd/system/<timer>.d/asimaos-window.conf`; `pluggedIn` makes the timer's backup wait for the charger (`/etc/asimaos/maintenance-window.conf`; "Back up now" always runs). `Status().window` |
+| `SetMaintenanceWindow(s any\|night\|evening)` (Stable 1.12) | method | `io.github.asimaos.maintenance.backup`: drop-ins for the self-maintenance timers in `/etc/systemd/system/<timer>.d/asimaos-window.conf`; the disk check and free-space balance always wait for the charger. `Status().window` |
 | `RescueSticks() → s` (no password) / `MakeRescueStick(s device)` (Stable 1.12) | method | `io.github.asimaos.maintenance.rescue-stick` (auth_admin): whole USB disks, writable, 1 GB–2 TB, not the computer's own; one that is open is refused. The stick gets one EFI partition named `ASIMA-RESCUE`. `Status().rescueStick`: `{device, state: writing\|done\|failed, error}` |
 | `SetStartMenuShown(b shown)` (Stable 1.12) | method | `io.github.asimaos.maintenance.versions`: `loader.conf` with `timeout 3` (marked as the person's choice) or `timeout menu-hidden`; updates keep the choice. `Status().menuShown` |
-| `SetStartOrder(as order)` (2026-12-02) | method | `io.github.asimaos.maintenance.versions`: "current", "backup" and "rescue", each once; noted in `loader.conf` (`# Order (chosen in Asima Maintenance): …`, so a factory reset forgets it) and given to the entries as `sort-key asimaos-1…3` (a failed update `asimaos-9`; a current version on trial `asimaos-0`, back in the order after its first good start, `asimaos-finish-update.service`); waits while an update writes the start menu. `Status().startOrder` |
-| `ConfigureBackup(s json {repository, password})` / `BackupNow()` | method | `io.github.asimaos.maintenance.backup` (auth_admin_keep): restic; the password goes to a root-only file |
+| `SetStartOrder(as order)` (2026-12-02) | method | `io.github.asimaos.maintenance.versions`: "current", "backup" and "rescue", each once; noted in `loader.conf` (`# Order (chosen in Asima OS Manager): …`, so a factory reset forgets it) and given to the entries as `sort-key asimaos-1…3` (a failed update `asimaos-9`; a current version on trial `asimaos-0`, back in the order after its first good start, `asimaos-finish-update.service`); waits while an update writes the start menu. `Status().startOrder` |
 | `SetSnapshotSchedule(s daily\|weekly\|monthly\|off)` | method | `io.github.asimaos.maintenance.backup`: how often snapshots of `/home` and of the settings and accounts are taken (`/etc/asimaos/snapshots.conf`; the newest 14 are kept) |
-| `ListBackups() → s` / `RestoreBackup(s id, s user)` | method | `io.github.asimaos.maintenance.backup`: one person's folder from a backup into a new `Restored YYYY-MM-DD` folder in their home (`asimaos-restore.service`, which may write to `/home`); nothing is overwritten |
 | `ProblemReport() → s` | method | `io.github.asimaos.maintenance.report` (auth_admin_keep): plain text (versions, health check, failed starts, crash logs, failed services, recent errors, hardware) for the person to read, edit, save or copy; never secrets |
 | `ApproveAsimaosKey() → s code` / `CancelKeyApproval()` | method | `io.github.asimaos.maintenance.secureboot` (auth_admin_keep): `mokutil --import` of the Asima OS key with a one-time numeric code |
 | `PrepareOwnKeys()` / `EnrollOwnKeys(as drop)` | method | `io.github.asimaos.maintenance.secureboot` (auth_admin_keep): save db, KEK, dbx and make this computer's Platform Key and KEK; in Setup Mode write dbx, db, KEK and PK (leaving out the certificates whose SHA-256 is in `drop`); `Status().security.ownKeys` = { setupMode, prepared, own, certificates } |
@@ -174,17 +175,17 @@ Looking after the installed system.
 | `ResetSettings() → u` ("Reset settings" for the caller, a person's account: schedules it, restarts; returns how many `/etc` entries are reset) | method | `io.github.asimaos.maintenance.etc` (auth_admin) |
 | `PrepareFactoryReset(s json fresh) → s` / `CancelFactoryReset()` / `ScheduleFactoryReset()` | method | `io.github.asimaos.maintenance.reset` (auth_admin, no keep): stages the new disk secrets (`{passphrase, current}` on an encrypted disk; `{}` otherwise) and turns the fresh system's set-up on (D59; an account in `fresh` is still made, for scripts), then the initramfs wipes and rebuilds |
 
-`asimaos-maintenanced --snapshot-daily` (`asimaos-snapshot.timer`, when the schedule says a snapshot is due), `--backup-run` (`asimaos-backup.service`, the only part allowed to read `/home`) and `--restore-run` (`asimaos-restore.service`) do the scheduled work. Failed starts come from `asimaos-health` (`/var/lib/asimaos/failed-starts`), kernel crashes from systemd-pstore (`/var/lib/systemd/pstore`, `efi_pstore` is on).
+`asimaos-maintenanced --snapshot-daily` (`asimaos-snapshot.timer`, when the schedule says a snapshot is due) does the scheduled snapshot work. Failed starts come from `asimaos-health` (`/var/lib/asimaos/failed-starts`), kernel crashes from systemd-pstore (`/var/lib/systemd/pstore`, `efi_pstore` is on).
 
-## Asima Manager
+### This computer and sign-in
 
 The settings of this computer. The page list and the home page adapt to the device (`SysInfo::deviceType()`: DMI chassis type plus known handheld names).
 
 | Page | Shows | Acts through |
 | --- | --- | --- |
-| Home | Device hero (drawn device, battery ring, chips), 4–6 quick settings, protection, live sensors | the pages below |
+| Home | Device hero (drawn device, battery ring, chips), 4–6 quick settings and protection | the pages below |
 | Power & Battery | Charge, time left, draw, health, cycles; the health over the months (Stable 1.12: `/var/lib/asimaos/battery-history`, noted daily by `asimaos-battery-log.timer`; the charge over the day is KDE Info Center's, which the card opens); battery care opens System Settings → Power Management, which owns the charge limit; sleep, the lid and the power button: a link to Plasma's page; power mode; wake sources. What KDE already keeps is opened there, never shown a second time (2026-12-02) | sysfs; UPower; power-profiles-daemon |
-| Display | Every screen's brightness, external monitors' over the cable (DDC/CI, D55); links to Plasma's screen pages (night light among them); the keyboard light where there is one; a pointer to Asima Gaming on devices with RGB lights (D34) | Plasma's `org.kde.ScreenBrightness` (PowerDevil with libddcutil; the image loads `i2c-dev` and `70-asimaos-ddc.rules` gives the person at the computer the graphics cards' I2C buses); UPower (keyboard light) |
+| Display | Every screen's brightness, external monitors' over the cable (DDC/CI, D55); links to the desktop's screen pages (night light among them); the keyboard light where there is one; a pointer to Setup Asima's OpenRGB suggestion on devices with RGB lights (D69) | Plasma's `org.kde.ScreenBrightness` (PowerDevil with libddcutil; the image loads `i2c-dev` and `70-asimaos-ddc.rules` gives the person at the computer the graphics cards' I2C buses); UPower (keyboard light) |
 | Sign-in & Biometrics | Fingerprint enrolment (ring + stages; a reader plugged in later shows up), face enrolment (scan view), switching a normal webcam on after a warning (D37), guided face set-up (straight, turn both ways, nod both ways, three blinks: D47), where they are used, how admin tasks use them (the buttons in the password dialog) | fprintd; `asimaos-faced`; `asimaos-managerd` (where face sign-in may be used) |
 | Hardware | Processor, graphics, memory, storage, screen, wireless, model, firmware, system; temperatures ("All sensors" opens System Monitor); "Copy system report"; fan curves and water coolers through CoolerControl (Stable 1.12). Radios, Wake-on-LAN, gaming mice, printers, scanners, the camera and the microphone are KDE's and their own apps' (2026-12-02) | sysfs, procfs, DMI; CoolerControl's service (`coolercontrold`, switched on through systemd) and its page at `http://localhost:11987` |
 | Shield | Each network keeps its own zone (D55), chosen while it is in use (a NetworkManager connection: Wi-Fi, cable or VPN); the others get the zone for other networks, and remembered networks can be forgotten. The zones, with what each allows: **Public** (nothing can connect in), **Home** (the default: + KDE Connect, finding printers and phones, game streaming), **Developer** (+ local dev servers on ports 3000–9000 and everything from VM and container bridges) and **Not secure** (stops nothing; confirmed first); VMs, containers and Android apps get their addresses and names over their own bridges in every zone; the VPN in use; a VPN kill-switch (nothing leaves except through WireGuard, Tailscale or another tunnel); the connection attempts Shield stopped since the start | `asimaos-managerd` (nftables: one chain per zone, each interface sent to its network's zone; the `stopped` counter carried over each new ruleset; `nmcli` for the networks in use; NetworkManager's dispatcher, `90-asimaos-shield`, applies the rules again as networks come and go) |
@@ -193,7 +194,7 @@ Security choices (D37, D47, D72): fingerprint and face approve admin tasks only 
 
 Home also offers **Asima Hub** (D39), which is never part of the system (D3): "Get Asima Hub" asks
 Asima App Center (`asimaos-appcenter --set-up asimahub`), which downloads it from the address on its
-Sources page and installs it; once the Hub is installed, the card opens it instead. Asima Manager
+Sources page and installs it; once the Hub is installed, the card opens it instead. Asima OS Manager
 holds no web address and never goes online itself (D2; 2026-12-03: addresses change, a version may
 be used for years).
 
@@ -208,18 +209,19 @@ Demo mode (`--demo`, or automatically outside Asima OS) shows a gaming handheld;
 | `SetShield(s key, v value)`: `zone` (public, home, developer), `killSwitch` | method | `io.github.asimaos.manager.shield` (auth_admin_keep); the nftables ruleset is replaced in one transaction, saved in `/etc/asimaos/shield.conf` and applied at every start by `asimaos-shield.service` (`asimaos-managerd --apply-shield`) before the network |
 | `Changed(s area)` | signal | — |
 
-Fan and power modes stay with power-profiles-daemon (one owner per setting). RGB lighting is `asimaos-gamingd`'s and Android apps are Asima Dev's (D34).
+Fan and power modes stay with power-profiles-daemon (one owner per setting). RGB lighting belongs to
+OpenRGB through Setup Asima, and Android programs are set up by Setup Asima (D69).
 
 ### Service contract: `io.github.asimaos.Face1` (system bus, `asimaos-faced`)
 
-The service owns the camera (frames through `v4l2-ctl`) and the faceprints (`/var/lib/asimaos-face/<uid>.json`, root only); apps never see a camera frame. It finds faces with **YuNet** and compares them with **SFace** (open models from OpenCV Zoo, MIT and Apache-2.0, fetched at build time with pinned SHA-256 into `/usr/share/asimaos/face`), run by tract in pure Rust. A face aligned to SFace's five reference landmarks gives a 128-number faceprint; sign-in needs a cosine similarity of at least 0.45 on two frames in a row (SFace's own threshold is 0.363). An infrared camera is used when there is one. A normal webcam only after the person switched it on in Asima Manager (`WEBCAM=yes` in `/etc/asimaos/face.conf`, D37), and then with stricter rules: 0.55 on two frames, plus two blinks while the same person looks at it (D47), within eight seconds; a photo can't blink. A blink is the eyes looking clearly less open for one to ten frames: the openness is the vertical contrast of a patch around each eye (YuNet gives the eyes' centres, not the lids) against its usual value, a heuristic to tune on real cameras. Webcam faces unlock the screen and approve admin tasks, never the login screen. Setting a face up is guided (`EnrollGuide`): straight (and the usual nose height), a turn of at least 0.22 eye-distances to one side and then the other, a nod of 0.12 one way and the other, three blinks; faceprints from every pose are kept (up to 24). A still test picture gives straight looks only. After three failed tries, faces are paused for five minutes and the password is asked. The service ends after five quiet minutes.
+The service owns the camera (frames through `v4l2-ctl`) and the faceprints (`/var/lib/asimaos-face/<uid>.json`, root only); apps never see a camera frame. It finds faces with **YuNet** and compares them with **SFace** (open models from OpenCV Zoo, MIT and Apache-2.0, fetched at build time with pinned SHA-256 into `/usr/share/asimaos/face`), run by tract in pure Rust. A face aligned to SFace's five reference landmarks gives a 128-number faceprint; sign-in needs a cosine similarity of at least 0.45 on two frames in a row (SFace's own threshold is 0.363). An infrared camera is used when there is one. A normal webcam only after the person switched it on in Asima OS Manager (`WEBCAM=yes` in `/etc/asimaos/face.conf`, D37), and then with stricter rules: 0.55 on two frames, plus two blinks while the same person looks at it (D47), within eight seconds; a photo can't blink. A blink is the eyes looking clearly less open for one to ten frames: the openness is the vertical contrast of a patch around each eye (YuNet gives the eyes' centres, not the lids) against its usual value, a heuristic to tune on real cameras. Webcam faces unlock the screen and approve admin tasks, never the login screen. Setting a face up is guided (`EnrollGuide`): straight (and the usual nose height), a turn of at least 0.22 eye-distances to one side and then the other, a nod of 0.12 one way and the other, three blinks; faceprints from every pose are kept (up to 24). A still test picture gives straight looks only. After three failed tries, faces are paused for five minutes and the password is asked. The service ends after five quiet minutes.
 
 | Member | Kind | Polkit action |
 | --- | --- | --- |
 | `Camera` → s, `CameraKind` → s (infrared, webcam, ""), `Webcam` → s (a normal webcam's name, used or not) | properties | none |
 | `ListFaces() → as` (the calling user's looks) | method | none |
 | `Enroll(s label)` / `Cancel()` / `DeleteAll()` | method | `io.github.asimaos.face.enroll` (allow_active: yes, own user only) |
-| `EnrollWithPreview(s label, h socket)` (Stable 1.12) | method | as Enroll; while it runs, the camera's picture goes to the caller's socket (AF_UNIX, SOCK_SEQPACKET): one message each, width and height (u16, little-endian) then one grey byte per pixel, at most 160 wide, left out when the app isn't ready. Never on the bus; Asima Manager shows it, mirrored, inside the progress circle |
+| `EnrollWithPreview(s label, h socket)` (Stable 1.12) | method | as Enroll; while it runs, the camera's picture goes to the caller's socket (AF_UNIX, SOCK_SEQPACKET): one message each, width and height (u16, little-endian) then one grey byte per pixel, at most 160 wide, left out when the app isn't ready. Never on the bus; Asima OS Manager shows it, mirrored, inside the progress circle |
 | `VerifyFor(s user, s use) → b` (use: login, unlock; looks for up to 4 s, 6 s with a webcam; error `io.github.asimaos.Face1.NoFace` when it can't be used: nothing set up, a webcam at the login screen, paused after failed tries). `VerifyUser(s user)` is `VerifyFor(user, "unlock")` | method | only root (login manager) or that same user (lock screen) |
 | `AdminMethods(s user) → as` ("fingerprint" with a reader and a finger enrolled, "face" with a face and a camera) | method | none |
 | `AdminToken(s kind, s user) → s` (kind: fingerprint through fprintd as root, face; a one-time token valid for a minute) | method | only `/usr/lib/asimaos/asimaos-polkit-agent` (checked by the caller's executable), polkit `io.github.asimaos.face.admin` (allow_active: yes) |
@@ -245,22 +247,16 @@ with polkit-qt6; screenshot states: `dialog`, `dialog:fingerprint`, `dialog:erro
 | Page | Shows | Acts through |
 | --- | --- | --- |
 | Gaming | Power mode, CPU scheduler (sched-ext `scx_lavd` / `scx_bpfland`, D44), GameMode, ntsync, shader cache, GPUs; game mode's helpers (Stable 1.12: USB drives and SD cards open by themselves, the power button opens Steam's power menu); game mode (D46, D55), only when Steam is installed (Flathub, for everyone or for this person): "Switch to game mode" (`gaming/switchToGameMode`: `asimaos-gamingd` writes `/etc/plasmalogin.conf.d/91-asimaos-game-mode-now.conf`, `[Autologin] User=<the caller> Session=asimaos-game-mode Relogin=true`, then the app signs out through Plasma's `org.kde.Shutdown.logout`; the session removes that file as it starts, `gaming/gameModeStarted`, so it happens once) and, on handhelds, "Start in game mode" (`gaming/gameMode`, polkit `io.github.asimaos.gaming.gamemode`, auth_admin_keep: `/etc/plasmalogin.conf.d/90-asimaos-game-mode.conf`, `Relogin=false`) after a warning that anyone who turns the device on gets into Steam. The session (`/usr/share/asimaos/login-sessions/wayland-sessions/asimaos-game-mode.desktop`: that folder is in the login manager's `XDG_DATA_DIRS` only, so the login screen never offers it, nor the set-up's session) runs in gamescope (D55): `gamescope --steam --fullscreen -- asimaos-game-steam gamescope`, which runs Flatpak Steam with `-gamepadui -steamos3` (frame limit and FSR in Steam's quick-access menu; Discover on Steam's page if Steam has been removed since) and lends it `steamos-session-select` ("Switch to Desktop" ends Steam) and `steamos-update` (nothing to update) from `/usr/lib/asimaos/game-mode`; where gamescope stops within seconds, the session runs on `kwin_wayland --xwayland --no-lockscreen` instead; when Steam ends, the login screen comes back | power-profiles-daemon; Flatpak override for FSR (an overlay or a frame limit is GOverlay's, from Flathub: what a Flatpak can do isn't Asima Gaming's, 2026-12-02); `asimaos-gamingd` for the scheduler (`scx_loader`; `scx_lavd` in gaming mode from the start, the choice kept in `/etc/scx_loader/config.toml`) |
-| Games (Stable 1.12) | Steam's and Heroic's games by size, the libraries per disk with their free space (Steam and Heroic move games themselves); each Steam game's profile: power mode and scheduler while it runs (a frame limit and button layouts are Steam's own, 2026-12-02) | The launchers' files (`libraryfolders.vdf`, `appmanifest_*.acf`, Heroic's `installed.json`); profiles in `~/.config/asimaos-gaming/profiles/<appid>.conf`, applied by the user unit `asimaos-game-profiles` (Steam starts each game through its `reaper` with `AppId=`; `gaming/schedulerNow` doesn't save) |
+| Game profiles | Each Steam game's power mode and CPU scheduler while it runs; Steam and Heroic keep ownership of their libraries and game lists | The launchers' files (`libraryfolders.vdf`, `appmanifest_*.acf`, Heroic's `installed.json`); profiles in `~/.config/asimaos-gaming/profiles/<appid>.conf`, applied by the user unit `asimaos-game-profiles` (Steam starts each game through its `reaper` with `AppId=`; `gaming/schedulerNow` doesn't save) |
 | Controllers | Every gamepad, XInput and DirectInput, with how it is connected (cable or receiver, Bluetooth, the Xbox Wireless Adapter), the driver that took it, and its battery; a USB controller no driver took, with its ID (D7); live test (sticks, triggers, every button) on a drawn controller; gamepad as mouse on the desktop; rumble strength for every controller; supported families; an Xbox Wireless Adapter without firmware: its download from Microsoft (`controllers/dongleFirmware`, D55) | evdev (`/dev/input`, readable through the uaccess rules for game devices); the user service `asimaos-controller-mouse` (`asimaos-gamingd --controller-mouse`: right stick moves the pointer, the triggers click, the left stick scrolls, A is Enter, B is Esc, the D-pad gives the arrow keys, through uinput; it pauses while Steam or a GameMode game runs) |
 | Handheld (handhelds only) | Power limit presets and watts; refresh rate of the built-in screen; FSR for Steam games; fan at full speed or automatic (where the driver allows it); a link to Plasma's screen rotation (with a rotation sensor). The built-in controls (where InputPlumber manages them, D55): "appear as" a Steam Deck controller (Steam Input: back buttons, quick-access button, gyro), an Xbox Elite controller or a DualSense Edge (`handheld/controller`) | `asimaos-gamingd` (power limit, fan: hwmon `pwm1_enable` of `asus` or `thinkpad`, 0 full speed, 2 automatic); KScreen (`kscreen-doctor -j`, `output.NAME.mode.ID` at the same resolution); Proton's `WINE_FULLSCREEN_FSR=1` as a Flatpak override; InputPlumber (`org.shadowblip.Input.CompositeDevice.SetTargetDevices`, and a copy of its file for the handheld in `/etc/inputplumber/devices.d` with the chosen `target_devices`) |
-| Lighting (only with RGB lights, D34) | One colour and brightness for every light the kernel drives (DualSense light bar, joystick rings, RGB keyboards with a kernel driver), on or off, with a preview; the lights found | `asimaos-gamingd` (kernel multicolour LEDs) |
-
 ### Service contract: `io.github.asimaos.Gaming1` (system bus, `asimaos-gamingd`)
 
 | Member | Kind | Polkit action |
 | --- | --- | --- |
-| `Status() → s` (JSON: the power limit's range and value; `lighting`: the lights with name and device, the colour and brightness) | method | none (read-only) |
-| `Set(s area, s key, v value)`: `handheld/tdp` (W; ASUS firmware attributes or the AMD power cap), `handheld/fan` ("auto", "max"), `controllers/rumble` (0–100 %: `RUMBLE=` in `/etc/asimaos/gaming.conf`, FF_GAIN on every controller now and, through `70-asimaos-gaming.rules` running `asimaos-gamingd --rumble-gain`, on each as it connects), `gaming/scheduler` (lavd, bpfland, default via scx_loader), `gaming/schedulerNow` (the same, not saved: per-game profiles), `gaming/switchToGameMode` and `gaming/gameModeStarted` (true: game mode once for the caller, and its removal when the session starts), `gaming/gameMode` (true or false: start in game mode; polkit `io.github.asimaos.gaming.gamemode`), `lighting/color` ("#RRGGBB:percent", 0 % off; every multicolour LED, kept in `/etc/asimaos/lighting.conf`) | method | `io.github.asimaos.gaming.device` (allow_active: yes) |
+| `Status() → s` (JSON: the power limit's range and value) | method | none (read-only) |
+| `Set(s area, s key, v value)`: `handheld/tdp` (W; ASUS firmware attributes or the AMD power cap), `handheld/fan` ("auto", "max"), `controllers/rumble` (0–100 %: `RUMBLE=` in `/etc/asimaos/gaming.conf`, FF_GAIN on every controller now and, through `70-asimaos-gaming.rules` running `asimaos-gamingd --rumble-gain`, on each as it connects), `gaming/scheduler` (lavd, bpfland, default via scx_loader), `gaming/schedulerNow` (the same, not saved: per-game profiles), `gaming/switchToGameMode` and `gaming/gameModeStarted` (true: game mode once for the caller, and its removal when the session starts), `gaming/gameMode` (true or false: start in game mode; polkit `io.github.asimaos.gaming.gamemode`) | method | `io.github.asimaos.gaming.device` (allow_active: yes) |
 | `Changed(s area)` | signal | — |
-
-`asimaos-gamingd --apply-lighting [LED]` puts the saved colour back on a light; a udev rule
-(`90-asimaos-lighting.rules`) runs it for every multicolour LED that appears, at start-up and when a
-controller connects. Without a saved colour the lights keep the firmware's own.
 
 ## Setup Asima
 
@@ -287,24 +283,24 @@ away**, and looks through every kind at once; **the side panel** has Explore, th
 (Games, Graphics & photos, Audio & video, Office, Internet & chat, Development, Education & science,
 System & tools), then Installed, Updates, **Sources** and About; the apps of a category or a search
 are **cards in two columns scrolling down**, each naming its kind of software (Flatpak, Snap…), and
-the kinds not set up yet are listed after them. (The app groups are Asima Hub's, D39: links that
-open each app here.) **Sources** switches each kind's catalogue on or off (a switched-off
+the kinds not set up yet are listed after them. The app groups and looks belong to Setup Asima
+(D69, D74), not to Asima Hub. **Sources** switches each kind's catalogue on or off (a switched-off
 kind leaves Explore, the categories and the search; its installed apps stay), lists every online
 address App Center uses (Stable 1.12: Flathub, AppImageHub, GitHub, F-Droid, the ratings, PyPI,
 npm, crates.io, Anaconda, Homebrew and Homebrew itself, the tools' downloads and Asima Hub's
 download), each with room for another address of the person's own, tried when this version's
 doesn't answer, or first when they choose "Use mine first" (the shipped addresses change only
 with an update, so a reset brings them back). It is the one read-only app with online addresses
-(2026-12-02: addresses change, a version may be used for years): Asima Maintenance and Asima
-Manager hand "Get Asima Hub" to it (`--set-up asimahub`). It also manages Flatpak's
+(2026-12-02: addresses change, a version may be used for years): Asima OS Manager hands "Get Asima
+Hub" to it (`--set-up asimahub`). It also manages Flatpak's
 remotes: added from a `.flatpakrepo` file's address or a repository's (`flatpak remote-add --system`),
 removed, switched off and on (`remote-modify --disable/--enable`); Flathub, which comes with Asima
 OS, stays (an update changes it). **A kind is set up before its
 first app** (an APK sets up Android, a Windows program Bottles, a Homebrew formula Homebrew), in the
 same queue and with its progress. **The development-only kinds** (Python with pipx, Node.js, Rust,
-Go, Conda) are set up from Asima Dev's Developer tools page, which asks App Center to do it
+Go, Conda) are set up from Setup Asima's Developer tools page, which asks App Center to do it
 (`asimaos-appcenter --set-up KIND`, without a window); App Center keeps listing their programs and
-its Install button says "Set up in Asima Dev" until the tool is there. Where each tool lives is in
+its Install button says "Set up in Setup Asima" until the tool is there. Where each tool lives is in
 one place for both apps (`apps/common/devtools.h`). **Installed** lists
 what is there, kind by kind, with each kind's tools; **Updates** counts what can be updated and
 installs it all with one click; an **app file** opened with it (`.flatpakref`, `.flatpak`, `.snap`,
@@ -348,9 +344,8 @@ program it installs in the home folder is found in the whole session through the
 generator `60-asimaos-tools`. **Updates:** `asimaos-appcenter --check-updates` (the user timer
 `asimaos-appcenter-updates.timer`: ten minutes after signing in, then every six hours) counts
 Flatpak, Snap, AppImage, Homebrew and npm updates and, when there are some, shows a notification
-with "Open" and "Update all". **Moved in (D56):** the Flatpak clean-up (from Asima Maintenance),
-Flatpak repair (`Maintenance1.RepairFlatpak` for everyone's apps, `flatpak repair --user` for the
-person's), Android apps and Nix programs (from Asima Dev). Asima OS's
+with "Open" and "Update all". Flatpak clean-up and repair are part of the system's own care;
+Android and Nix set-ups belong to Setup Asima (D69). Asima OS's
 own updates stay with Asima Updater and Asima Hub (D2). **Caches in memory** (Installed, a switch,
 D55): each Flatpak app's cache goes to `/run/asimaos/appcache/UID/APP` (a tmpfs with its own limit)
 through the person's own Flatpak override (`XDG_CACHE_HOME` and that folder, `:create`), also for
@@ -367,12 +362,12 @@ Full-window guided flow (`WizardRail` + `WizardPage`), shipped only on the live 
 | --- | --- | --- |
 | Welcome | Reads what Asima OS is; sees an automatic check of this computer (UEFI, Secure Boot, TPM 2.0, memory, a usable disk, power) | Can't continue without UEFI or a usable disk; "Try Asima OS first" closes the installer |
 | Disk | Picks a whole disk from cards (size, type, serial ending, what it contains) | The live USB stick, read-only disks, disks in use and disks under 48 GB are shown but can't be chosen, with the reason |
-| Encryption | Keeps "Encrypt this disk" on (default) or switches it off (D9); sets the disk passphrase (strength meter, repeat) | "Your keyboard": every layout printed on real keyboards (XKB's layouts, no typing-aid variants), US first; choosing one switches the live session to it (`kxkbrc`, then KWin's `reloadConfig`), and it stays the start-up layout (`--keymap`, `STARTUP_KEYBOARD` in `install.conf`, D59) whatever the desktop's keyboard later; announces the recovery key; switched off: says plainly that encryption can't be added later. TPM unlock is offered later in Asima Maintenance |
+| Encryption | Keeps "Encrypt this disk" on (default) or switches it off (D9); sets the disk passphrase (strength meter, repeat) | "Your keyboard": every layout printed on real keyboards (XKB's layouts, no typing-aid variants), US first; choosing one switches the live session to it (`kxkbrc`, then KWin's `reloadConfig`), and it stays the start-up layout (`--keymap`, `STARTUP_KEYBOARD` in `install.conf`, D59) whatever the desktop's keyboard later; announces the recovery key; switched off: says plainly that encryption can't be added later. TPM unlock is offered later in Asima OS Manager |
 | Summary | Reviews the disk and encryption; says the set-up asks for the rest at the first start | "Erase and install" (danger) asks to type the **last four characters of the disk's serial number** |
 | Install | Watches real progress and steps; reads rotating tips | Progress comes from the disk's own write counters; on failure: what happened + "Try again" |
 | Done | Copies or saves the **recovery key** (encrypted installs), confirms it is saved, restarts | The key is shown once and never stored; "Restart now" stays disabled until confirmed |
 
-The installer asks only what can't change later (D59); the first start's set-up asks for the language, keyboard, time zone, computer name and account. Automatic unlock with the TPM and Secure Boot live in Asima Maintenance → Security.
+The installer asks only what can't change later (D59); the first start's set-up asks for the language, keyboard, time zone, computer name and account. Automatic unlock with the TPM and Secure Boot live in Asima OS Manager → Security.
 
 ## The set-up (`asimaos-setup`, D59)
 
@@ -423,8 +418,8 @@ The repair system on the ESP: a signed UKI that runs entirely in RAM and never m
 | Bring back the settings and accounts (D73) | /etc's changes (the overlay's upper folder in @data) back to a snapshot's, with a fresh work folder; today's files and settings saved as a snapshot first; the start-up flags stay | yes |
 | Reinstall Asima OS | From a signed `.aosupd` file on a USB stick (`aosupd install` checks the signature and every part before it writes). Any genuine version, older ones too after a warning (D35); free space like Asima Updater (1.5 × the unpacked size, at least 10 GB; half for the same version). Files, apps and settings stay | yes |
 | Secure Boot and unlock | Approve the Asima OS key again (one-time code for the blue MOK screen); turn off automatic unlock | only for the TPM part |
-| Factory reset | Same as in Asima Maintenance (D7, D12); the fresh account is chosen here (D10); new recovery key shown once | yes |
-| Erase the whole disk | D14: destroy the encryption keys, then erase every block (the SSD's own erase command where possible); serial-number confirmation | no |
+| Factory reset | D70: first prove this computer is yours. On an encrypted disk, unlock it in this Rescue session with its passphrase or recovery key; on a plain disk, sign in as an administrator of the installed system so the engine can check that account's password in RAM. Then reset to the current version (D7, D12); the fresh account is chosen here (D10); a new recovery key is shown once | yes for an encrypted disk |
+| Erase the whole disk | D70: the same ownership proof first. Then D14: destroy the encryption keys, erase every block (the SSD's own erase command where possible), and type the disk's serial-number ending to confirm the target | only for the ownership proof on a plain disk |
 
 Rescue's boot image is never in the TPM's unlock policy (D43), so the TPM never unlocks the disk here: the passphrase or recovery key always does.
 
@@ -438,11 +433,23 @@ asimaos-rescue-engine check|repair|free-space|start-previous|approve-key|remove-
 asimaos-rescue-engine restore SNAPSHOT --json
 asimaos-rescue-engine restore-settings SNAPSHOT --json     @snapshots/data/STAMP or @snapshots/update/VERSION/data
 asimaos-rescue-engine reinstall FILE --json
-asimaos-rescue-engine factory-reset --json --user NAME --fullname TEXT --secrets-stdin   # password, then passphrase
-asimaos-rescue-engine wipe --json --serial-tail XXXX
+asimaos-rescue-engine factory-reset --json [--admin NAME] --user NAME --fullname TEXT --secrets-stdin
+#   --admin is the ownership proof on a plain disk; its password is the first stdin line.
+#   On an encrypted disk, unlock the pool first; then the new account password and disk passphrase follow.
+asimaos-rescue-engine wipe --json --serial-tail XXXX [--admin NAME --secrets-stdin]
+#   --admin is the ownership proof on a plain disk; its password is the first stdin line.
 ```
 
 Built in beta 3: the GUI (`apps/asimaos-rescue`) and the engine (`asimaos-rescue-engine`, that is `asimaos-engine rescue`; its factory reset reuses `asimaos-reset`) run inside the Rescue UKI (`builder/stages/55-rescue.sh`), which runs a small system from RAM and draws on the firmware framebuffer (Qt `linuxfb`, software rendering). The QEMU tests start it, also with Secure Boot, and check that the engine finds the disk and its version; since Beta 5, `asimaos/asimaos-testbed/main/boot-test.py --rescue` also unlocks the disk inside it and reinstalls from an update file on a USB drive. The engine reads the start menu with `aosupd boot list --plain`.
+
+**Ownership proof (D70).** The factory reset and whole-disk erase call the same proof before anything
+is changed. An encrypted disk must already be unlocked in this Rescue session with its passphrase or
+recovery key. A plain disk uses the installed system's own `/etc`: the engine reads the `wheel`
+administrators and the selected account's hash from its shadow file, checks the supplied password
+with libcrypt, and keeps the password only in RAM. A wrong guess pauses before failing. A system
+whose first-start set-up never made an account has no installed administrator to impersonate and
+therefore has nothing of asimaos-official's to protect. The serial-number ending remains an additional
+target check for an erase; it is not a substitute for the ownership proof.
 
 ## Asima Hub
 
@@ -466,7 +473,7 @@ apps/build.sh                                   # build all apps into build/apps
 apps/build.sh screenshots                       # also render every screen, light + dark, into apps/screenshots/ (not in git)
 apps/build.sh screenshots asimaos-gaming         # render only one app
 build/apps/asimaos-updater/asimaos-updater --demo # any app with sample data (needs a display)
-build/apps/asimaos-manager/asimaos-manager --demo --state laptop   # Asima Manager on a sample laptop
+build/apps/asimaos-manager/asimaos-manager --demo --state laptop   # Asima OS Manager on a sample laptop
 build/apps/asimaos-rescue/asimaos-rescue --demo   # Asima Rescue on a computer whose start failed
 apps/build.sh e2e           # installer end to end (GUI → engine → GUI), dry run, checks the set-up is turned on
 apps/build.sh services-test # services: unit tests, then end to end on a private D-Bus bus with a scratch

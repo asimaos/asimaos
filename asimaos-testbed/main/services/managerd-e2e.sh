@@ -10,7 +10,7 @@ fails=0
 check() { if eval "$2"; then echo "  ok    $1"; else echo "  FAIL  $1"; fails=$((fails + 1)); fi; }
 call() { busctl --user --json=short call io.github.asimaos.Manager1 /io/github/asimaos/Manager1 io.github.asimaos.Manager1 "$@"; }
 
-# a laptop with an RGB light (Asima Gaming's, not this service's) and a battery with a charge limit
+# a laptop with an RGB light (Setup Asima's, not this service's) and a battery with a charge limit
 # (KDE System Settings', not this service's)
 LED=$ROOT/sys/class/leds/input5:rgb:indicator && mkdir -p "$LED"
 echo "red green blue" > "$LED/multi_index"; echo 255 > "$LED/max_brightness"; echo "0 0 0" > "$LED/multi_intensity"; echo 0 > "$LED/brightness"

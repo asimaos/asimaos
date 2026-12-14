@@ -32,7 +32,7 @@ DPage {
         Layout.fillWidth: true
         tone: "info"
         title: qsTr("Showing what this computer reports")
-        text: qsTr("Changes here need the Asima OS Manager service (asimaos-maintenanced), which comes with the next system build.")
+        text: qsTr("Changes here need the Asima OS Manager service (asimaos-maintenanced), which isn't available on this computer.")
     }
 
     // The disk's keys change only at a start, before anything else runs: the running system never

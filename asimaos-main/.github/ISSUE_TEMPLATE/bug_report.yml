@@ -10,7 +10,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Asima Updater shows it, for example 2026.11.21.1.
+      description: Asima Updater shows it, for example 2026.12.02.1.
     validations:
       required: true
   - type: textarea
@@ -25,13 +25,13 @@ body:
     attributes:
       label: How to make it happen again
       placeholder: |
-        1. Open Asima Manager
+        1. Open Asima OS Manager
         2. ...
   - type: textarea
     id: report
     attributes:
       label: Problem report
       description: >-
-        Asima Maintenance → Health → Problem report makes one. Read it first and remove anything
+        Asima OS Manager → Health → Problem report makes one. Read it first and remove anything
         you'd rather not share, then paste it here or attach the file.
       render: text

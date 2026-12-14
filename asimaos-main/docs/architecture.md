@@ -49,7 +49,7 @@ Layer 1  Boot          7 GB ESP: (shim) → systemd-boot → signed UKIs · Asim
 
 | Partition | GPT label | Size | Content |
 | --- | --- | --- | --- |
-| 1 | `ESP` | 7 GB, FAT32 | systemd-boot (plus shim for the MOK path), UKIs, Asima Rescue. **Never mounted for the desktop:** only the services that need it (updates, "mark as good", Asima Maintenance) mount it at `/boot` in their own private mount namespace, and they end after five quiet minutes, so it is closed again |
+| 1 | `ESP` | 7 GB, FAT32 | systemd-boot (plus shim for the MOK path), UKIs, Asima Rescue. **Never mounted for the desktop:** only the services that need it (updates, "mark as good", Asima OS Manager) mount it at `/boot` in their own private mount namespace, and they end after five quiet minutes, so it is closed again |
 | 2 | `crypt_pool` | rest of the disk | LUKS2 (Argon2id, TRIM allowed) → Btrfs (zstd:3, metadata DUP, noatime). Without encryption (D9): Btrfs directly, label `asimaos_pool` |
 
 Asima OS claims the **whole disk** and never resizes or moves these partitions; other operating
@@ -58,6 +58,38 @@ starts through old BIOS-style storage drivers reaches only the first 2.2 TB of a
 the end of a large disk might never be found, and ESP-first is the layout firmware makers test. At
 the start it can never grow, so it is big enough for good (about 0.5 GB is used). The definitions are `../asimaos-shared/builder/repart.d/`, shared by the image
 build and the installer.
+
+### The disk guard
+
+The running system changes only its read-write areas: people's files, the `/etc` overlay's upper
+folder, and the other writable data areas. It does not repartition, reformat, erase or change the
+encryption keys of its own disk, replace its OS images, or alter its start-up and sign-in files.
+Those changes happen only through Asima OS's updater, the start-up image at the next start, or
+Asima Rescue and the USB-stick repair (D73).
+
+The protection has three implemented parts:
+
+1. **The kernel and mounts.** `bdev_allow_write_mounted=0` refuses writes to mounted block devices.
+   The desktop does not have the system partitions or OS images mounted read-write. The updater
+   opens only the narrow private mount namespace it needs.
+2. **The command guard.** `/usr/local/bin` links the destructive disk, filesystem, encryption and
+   account tools to `asimaos-guard`. There is no environment-variable or configuration-file off
+   switch. The guard identifies the running system's disk by device numbers, including aliases,
+   loop and device-mapper devices and NVMe or SCSI pass-through nodes. It refuses destructive use
+   of that disk, the account and login files, the last administrator and the units needed to
+   start. A recursive deletion of a whole system-data folder or a person's home asks for the word
+   `ERASE` at the keyboard. Every decision is logged under the `asimaos-guard` journal tag.
+3. **The deliberate privileged path.** Asima OS's own updater, services and app helpers do not go
+   through the userspace command guard. System services use `PATH=/usr/bin`, scripts set their own
+   path, and privileged helpers use `pkexec`. The updater stages its work in writable areas and
+   the start-up image applies the system changes at the next start. This is an intentional exception,
+   not an off switch.
+
+**The honest limit:** this is strong protection against mistakes, ordinary commands and scripts,
+and it adds the kernel's mounted-device restriction. It is not an absolute boundary against a
+determined administrator who already has unrestricted root access to the raw block device or can
+run an unrestricted privileged program. A stronger kernel-only policy remains future work and is
+not claimed as implemented.
 
 ## 4. Btrfs subvolumes
 
@@ -73,10 +105,10 @@ build and the installer.
 | `@home` | `/home` | User files |
 | `@root` | `/root` | Admin home |
 | `@nix` | `/nix` | Each person's Nix programs (D28); made at the first start of a version that needs it |
-| `@snapshots` | `/run/asimaos-snapshots` (root only) and read-only at `/home/.snapshots` | Snapshots: `home/` and `data/` on the schedule set in Asima Maintenance, `update/<version>/` before every update |
+| `@snapshots` | `/run/asimaos-snapshots` (root only) and read-only at `/home/.snapshots` | Snapshots: `home/` and `data/` on the schedule set in Asima OS Manager, `update/<version>/` before every update |
 
 - **Disk use per area (D55):** the installer switches Btrfs simple quotas on, so what each subvolume
-  writes is counted from the start, and Asima Dev can limit containers, virtual machines and Nix
+  writes is counted from the start, and Asima OS Manager can limit containers, virtual machines and Nix
   (`btrfs qgroup limit`, through `asimaos-maintenanced`). Each person's containers and virtual
   machine disks are subvolumes of their own inside `@home` (`asimaos-dev-storage` at the first
   sign-in), so they can be limited and stay out of the snapshots of `/home`; virtual machine disk
@@ -118,7 +150,7 @@ which also serves the live ISO (with `/etc` changes and `/var` in RAM). In order
 2. **Clean up:** half-written `.partial` files of an interrupted update are removed (a resumed update
    writes them again), through a short read-write mount before `@slots` is mounted read-only.
 3. **Scheduled work:** a factory reset (section 9), factory versions of single `/etc` files or of
-   every setting at once (Asima Maintenance → System changes → Reset settings), and putting settings
+   every setting at once (Asima OS Manager → System changes → Reset settings), and putting settings
    back after a failed update (section 8). After "Reset settings", `asimaos-reset-settings.service`
    resets the person's own desktop and app settings before the login screen, as that person.
 4. **`/usr`** with dm-verity, then **`/etc`** as an overlay with
@@ -128,7 +160,7 @@ which also serves the live ISO (with `/etc` changes and `/var` in RAM). In order
 5. **The subvolumes**, including new ones a version needs (`@nix`).
 6. **Emergency reserve:** the 2 GB `@reserve/.emergency_ballast` is made at the first start with more
    than 6 GiB free, and released when less than 1 GiB of data space or 256 MiB of metadata space is
-   left (`.released` tells Asima Maintenance).
+   left (`.released` tells Asima OS Manager).
 7. **Snapshots** are shown read-only at `/home/.snapshots`; root keeps the writable mount at
    `/run/asimaos-snapshots`.
 
@@ -142,7 +174,7 @@ backup starts. A TPM whose driver comes up late is waited for (`tpm2.target`, se
 UEFI firmware (Secure Boot)
  ├─ Default (D16): Microsoft-signed shim + the Asima OS key approved once on the blue MokManager screen
  │                 (the certificate is kept on the ESP: EFI/BOOT/asimaos.der)
- └─ Own keys in the firmware (Asima Maintenance → Security): this computer's Platform Key and KEK,
+ └─ Own keys in the firmware (Asima OS Manager → Security): this computer's Platform Key and KEK,
     db = the firmware's own certificates (Microsoft's, the maker's) + the Asima OS key
         ▼
 systemd-boot (signed) → start menu: Asima OS (current) · Asima OS (backup) · Asima Rescue (hidden unless a key is held at start, D61)
@@ -174,7 +206,7 @@ asimaos-early-mount → /usr (verified) · /etc · /var → switch root → KDE 
   `openssl cms`, db and dbx signed by the KEK, KEK and PK by the Platform Key). Unticked
   certificates are left out: that clears old keys out of the firmware. Shim and MOK keep working
   (Microsoft's certificates stay).
-- **Old keys:** Asima Maintenance → Security lists every approved MOK besides this version's key
+- **Old keys:** Asima OS Manager → Security lists every approved MOK besides this version's key
   (earlier builds', or another system's) and retires the chosen ones: `mokutil --delete` and
   `mokutil --mokx --import`, both with one one-time code, so nothing signed with them starts again.
   The firmware's own revocation list (`dbx`) is updated by fwupd, as a firmware update in Discover;
@@ -185,7 +217,7 @@ asimaos-early-mount → /usr (verified) · /etc · /var → switch root → KDE 
 - **Signing:** `ukify build --signtool=systemd-sbsign --sign-kernel` signs every UKI (also the live
   and Rescue ones); `systemd-sbsign` signs systemd-boot. The UKIs carry no signed PCR policy: TPM
   unlock uses systemd-pcrlock (D43, below).
-- **TPM unlock** (D43) is set up on the installed system in Asima Maintenance → Security (D10),
+- **TPM unlock** (D43) is set up on the installed system in Asima OS Manager → Security (D10),
   never by the installer, and only with Secure Boot on and a TPM that `systemd-pcrlock is-supported`
   accepts (TPM 2.0 revision 1.38 or newer, SHA-256). The disk key is sealed to a **systemd-pcrlock**
   policy kept in the TPM (an NV index): PCR 4 (shim, systemd-boot and the boot image, as the firmware
@@ -214,7 +246,7 @@ asimaos-early-mount → /usr (verified) · /etc · /var → switch root → KDE 
   with the Asima OS key would open the disk, Rescue's root shell included). A PCR 11 slot can't be
   tried after the start, so it replaces the old slots at once. The start-up image first tries the
   TPM without asking anything (`headless=true`) and notes how the disk opened
-  (`/run/asimaos/disk-unlock`); Asima Maintenance warns when a start needed the passphrase although
+  (`/run/asimaos/disk-unlock`); Asima OS Manager warns when a start needed the passphrase although
   TPM unlock is set up, and offers to set it up again. The tier is noted in `/var/lib/asimaos/tpm2-tier`.
 - **With a PIN** (D49, optional; automatic is the default): the same pcrlock policy plus a PIN typed
   at every start (`--tpm2-with-pin=yes`, the PIN in `NEWPIN`, never on a command line). systemd
@@ -226,7 +258,7 @@ asimaos-early-mount → /usr (verified) · /etc · /var → switch root → KDE 
   asks for it on the start-up screen by itself ("LUKS2 token PIN", as the slot's token says);
   wrong PINs count towards the TPM's own dictionary-attack lockout, after which it falls back to
   the passphrase, and the passphrase and the recovery key always work. While wrong PINs have the
-  TPM locked, Asima Maintenance says how long it waits instead of trying a new PIN. systemd-cryptenroll adds no slot when one with the very same policy exists (a PIN's value
+  TPM locked, Asima OS Manager says how long it waits instead of trying a new PIN. systemd-cryptenroll adds no slot when one with the very same policy exists (a PIN's value
   isn't part of the policy), so setting up a PIN again replaces the old slot outright. Computers
   without a usable TPM keep the passphrase.
 - **The policy at start-up:** systemd-pcrlock also writes a copy of the policy to the ESP
@@ -297,7 +329,7 @@ files and settings kept, updates from then on with the stick's key.
    otherwise the installed shim and MokManager stay, and a new boot loader is still tried behind them.
 5. **The start menu and boot counting:** systemd-boot shows **"Asima OS 2026.11.18.1 (current)"**,
    the backup below it and **"Asima Rescue"**, in this order unless the person chose another in
-   Asima Maintenance (2026-12-02: the order is noted in `loader.conf` and given to the entries as
+   Asima OS Manager (2026-12-02: the order is noted in `loader.conf` and given to the entries as
    their `sort-key`; a failed update comes last). Each is a Boot Loader Specification entry in
    `loader/entries/` (`asimaos-current.conf`, `asimaos-backup.conf`, `asimaos-rescue.conf`, and
    `asimaos-failed.conf` for an update that didn't start) pointing at its UKI in `EFI/Asima/`. An
@@ -309,14 +341,14 @@ files and settings kept, updates from then on with the stick's key.
    the backup or there is no backup). **The menu is never reordered for it (D58):** after the
    backup's good start the new version's entry only says "didn't finish starting", and the backup
    keeps starting by itself until the person
-   chooses in Asima Maintenance (or Asima Rescue): "Try it again" (five new tries, in the same
+   chooses in Asima OS Manager (or Asima Rescue): "Try it again" (five new tries, in the same
    place) or "Keep this one" (the backup becomes current, the other the failed update, removed with
    the next update). **A power-off while the passphrase is asked doesn't count:** systemd-boot takes
    a try when it starts a version on trial; the start-up image (`asimaos-early-mount`) hands it back
    (renames the entry named in `LoaderBootCountPath` from `+L-D` to `+L+1-D-1` on the ESP) before
    the passphrase is asked and takes it again once the disk is open, so only starts that go wrong
    after the disk opened count. Code: `../asimaos-shared/services/asimaos-update/src/boot.rs`, used by Asima Updater,
-   Asima Maintenance, the installer, the build and Rescue.
+   Asima OS Manager, the installer, the build and Rescue.
 6. **Health checks before a start counts as good** (`/usr/lib/asimaos/asimaos-health`, results in
    `/run/asimaos/health/`):
 
@@ -332,14 +364,14 @@ files and settings kept, updates from then on with the stick's key.
    10 s (`panic=10`), a hard freeze through the watchdog.
 7. **After the login screen:** the sign-in safety net (`asimaos-desktop-check`, a user service) watches
    the first sessions of a new version. When the desktop shell or the window manager crashes again and
-   again, or three sessions in a row end within two minutes, Asima Maintenance opens on its Versions
+   again, or three sessions in a row end within two minutes, Asima OS Manager opens on its Versions
    page and offers going back to the backup.
-8. **Going back by hand** in Asima Maintenance (Versions; moved from Asima Updater in Stable 1.12,
+8. **Going back by hand** in Asima OS Manager (Versions; moved from Asima Updater in Stable 1.12,
    through `Maintenance1.SetDefaultVersion`): "Make it the current version" swaps current and
    backup; "Start it once" starts the backup at the next start only (`bootctl set-oneshot`); a
    version that didn't finish starting, or a failed update, can be tried again. Asima Rescue starts
    the other version once or from now on. One change of the start menu at a time: an update being
-   written and a change in Maintenance share a lock (`/run/lock/asimaos-start-menu.lock`). Going
+   written and a change in Asima OS Manager share a lock (`/run/lock/asimaos-start-menu.lock`). Going
    back never touches `/home`.
 9. **Migration steps, also across skipped versions (D52):** an update carries the one-time steps
    for `/etc`, `/var`, the ESP and the subvolumes since the first public release: every step newer
@@ -353,13 +385,13 @@ files and settings kept, updates from then on with the stick's key.
    previous version working, because going back reuses the same state. A computer older than
    `MIN_FROM`, or one that missed a change of the release key, updates through Asima Rescue or the
    USB stick's "Repair this computer", which brings the same steps; when its settings are older than
-   they reach, Asima Maintenance → System changes suggests Reset settings. **Settings go
+   they reach, Asima OS Manager → System changes suggests Reset settings. **Settings go
    back with a failed update:** when the backup takes over after an update whose migration steps ran,
    `asimaos-finish-update` marks it (`@data/flags/rollback`), and at the next start the early mount
    puts the `/etc` changes and `@var` back from the snapshot taken before the update, keeping the
    journal and crash records of the failed starts. Any failure there only logs; the start continues.
 10. **Settings files after an update:** files the person changed whose factory default the update
-    changed too are listed (`/var/lib/asimaos/etc-new-defaults`) and marked in Asima Maintenance →
+    changed too are listed (`/var/lib/asimaos/etc-new-defaults`) and marked in Asima OS Manager →
     System changes.
 11. **Everything on for everyone (D26):** NTSYNC and uinput load at every start, controllers are open
     to the person at the computer (`70-asimaos-gaming.rules`), no split-lock slow-down, libvirt's
@@ -397,7 +429,7 @@ again.
 ## 10. Asima Rescue
 
 One signed UKI, `EFI/Asima/asimaos-rescue.efi`, last in the start menu unless the person moves it
-up in Asima Maintenance (`asimaos-shared/builder/stages/55-rescue.sh`). The same kernel; its initramfs is a whole small system that never
+up in Asima OS Manager (`asimaos-shared/builder/stages/55-rescue.sh`). The same kernel; its initramfs is a whole small system that never
 switches to the installed one: systemd runs it from RAM, with `cryptsetup`, `veritysetup`,
 `btrfs-progs`, `mokutil`, `openssl`, `systemd-cryptenroll`, `bootctl`, `aosupd`, the Rescue engine
 (`asimaos-rescue-engine`, which runs `asimaos-engine rescue`) and the Rescue app. The app draws on the firmware framebuffer
@@ -413,7 +445,7 @@ tty2 and the serial console; the disk still needs its passphrase or recovery key
 start menu with `aosupd boot list --plain`, the same code as Asima Updater. What it can do:
 [`apps/DESIGN.md`](../../asimaos-shared/apps/DESIGN.md#asima-rescue).
 
-**On a USB stick** (Stable 1.12, D61): Asima Maintenance erases a stick and gives it one EFI
+**On a USB stick** (Stable 1.12, D61): Asima OS Manager erases a stick and gives it one EFI
 partition named `ASIMA-RESCUE` with this computer's boot loader (shim, its key manager and
 systemd-boot, or systemd-boot alone), Rescue's signed image and a start menu that starts Rescue at
 once. Started from the stick, Rescue and the services skip that partition when they look for the
@@ -448,8 +480,9 @@ computer's own disk (by its pool partition).
 permission settings, System Monitor, printing, Plasma Vault, remote desktop (KRdp) and the welcome
 app; Dolphin, Ark, Filelight, Konsole, Kate, Okular, Gwenview, Spectacle, Elisa, Haruna, KCalc, KDE
 Connect, KWallet Manager, Help Center. **Left out on purpose:** KDE Partition Manager (it can
-repartition Asima OS's write-once disk), Kup (Asima Maintenance does backups), plasma-firewall (Asima
-Shield is the firewall) and the rest of KDE Gear; they are one click away in Discover. KDE full would
+repartition Asima OS's write-once disk), Kup (Setup Asima's Maintenance area suggests backup apps),
+plasma-firewall (Asima Shield is the firewall) and the rest of KDE Gear; they are one click away in
+Discover. KDE full would
 add 2.2 GB and 374 packages to every image and update file (KDE standard: 666 packages, 3.8 GB).
 
 **Signed system extensions (D55):** programs can be added to `/usr` without changing the verified
@@ -460,7 +493,7 @@ in `/etc/extensions`, `/run/extensions`, `/var/lib/extensions` and `/usr/local/l
 under the policy `root=signed+absent:usr=signed+absent`, which sets dm-verity up with the image's
 signature, checked against the build's Secure Boot certificate (`/usr/lib/verity.d/asimaos.crt`)
 or one an administrator added in `/etc/verity.d`. Folders, other files and images that fail are
-moved to `/var/lib/asimaos/refused-extensions` with the reason, and Asima Maintenance → Security
+moved to `/var/lib/asimaos/refused-extensions` with the reason, and Asima OS Manager → Security
 lists them. An extension fits every Asima OS of its level (`SYSEXT_LEVEL=1` in os-release);
 `../asimaos-shared/builder/make-sysext NAME DIR`, run from the edition's folder, makes a signed one from a folder with a `usr/` tree.
 
@@ -473,7 +506,6 @@ lists them. An extension fits every Asima OS of its level (`SYSEXT_LEVEL=1` in o
 | `asimaos-balance.timer` | monthly (on AC power) | Gives back block groups under 20 % use (`-dusage=20 -musage=20`) |
 | `asimaos-ssd-audit.timer` | weekly | Logs SSD wear (SMART `data_units_written`, SATA attribute 241, `percentage_used`) |
 | `asimaos-snapshot.timer` | daily | Snapshots of `/home` and of the settings and accounts when one is due (daily, weekly, monthly or off, `/etc/asimaos/snapshots.conf`); the newest 14 kept, only 2 while free space is under 15 % |
-| `asimaos-backup.timer` | daily | restic backup to a folder or a restic address, once set up (`/etc/asimaos/backup.conf`, password in `/etc/asimaos/restic.pw`, 0600); keeps 7 daily and 4 weekly; every run restores one file and compares it |
 | zram + `systemd-oomd` | always | Compressed swap in memory (as big as the memory, at most 8 GiB, zstd); closes the app that keeps memory under heavy pressure (Fedora's defaults) |
 | Emergency reserve | every start | Section 5 |
 
@@ -481,7 +513,7 @@ Before every update `asimaos-updaterd` takes read-only snapshots of `@home`, `@d
 `@root` in `@snapshots/update/<version>/` (the last two updates kept). Restoring a backup puts one
 person's folder into a new `Restored YYYY-MM-DD` folder in their home; nothing is overwritten. The
 scrub, balance and SSD jobs are `/usr/lib/asimaos/asimaos-maintenance` and write
-`/var/lib/asimaos/maintenance/*.json` for Asima Maintenance → Health.
+`/var/lib/asimaos/maintenance/*.json` for Asima OS Manager → Health.
 
 ## 13. Hardware support and virtual machines
 
@@ -548,8 +580,8 @@ caches on the disk.
 | Older NVIDIA | nouveau (OpenGL) and NVK (Vulkan): desktop fine, gaming weak |
 | Laptops with two GPUs | switcheroo-control, nvidia-prime |
 | Controllers | Asima OS's controller rules and uinput |
-| RGB lights the kernel drives | Asima Gaming → Lighting (D34) |
-| A second GPU for virtual machines | Asima Dev; the IOMMU from a signed boot add-on, only on PCs that use it |
+| RGB lights the kernel drives | Setup Asima → Maintenance → OpenRGB (D69) |
+| A second GPU for virtual machines | Asima OS Manager; the IOMMU from a signed boot add-on, only on PCs that use it |
 
 **Asima OS in a virtual machine (D22):** QEMU/KVM (virt-manager, GNOME Boxes, Proxmox), VirtualBox,
 VMware and Hyper-V. The VM must start in UEFI mode (VirtualBox "Enable EFI", VMware "UEFI", Hyper-V

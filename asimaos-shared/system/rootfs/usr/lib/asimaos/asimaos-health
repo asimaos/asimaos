@@ -14,8 +14,8 @@
 #
 # During a trial start (a new version with tries left: systemd-boot sets LoaderBootCountPath) a
 # failed check restarts the computer, so the start menu counts the failed try; after five, the
-# backup version starts, until the person chooses in Asima Maintenance (D58). Outside a trial start
-# nothing restarts: the result is only kept for Asima Maintenance in /run/asimaos/health/NAME.json.
+# backup version starts, until the person chooses in Asima OS Manager (D58). Outside a trial start
+# nothing restarts: the result is only kept for Asima OS Manager in /run/asimaos/health/NAME.json.
 # A monitor that is switched off or unplugged never counts as a failure.
 set -u
 export PATH=/usr/bin   # the real tools: Asima OS's own programs never go through the disk guard (asimaos-guard)
@@ -29,7 +29,7 @@ result() {  # NAME true|false DETAIL
 }
 
 # A failed start is also kept on disk (/var/lib/asimaos/failed-starts, the newest 10), so Asima
-# Maintenance → Health can say later which version failed and why.
+# OS Manager → Health can say later which version failed and why.
 record() {  # NAME DETAIL
     local dir=/var/lib/asimaos/failed-starts version detail=${2//\\/\\\\} f
     version=$(sed -n 's/^IMAGE_VERSION=//p' /usr/lib/os-release)

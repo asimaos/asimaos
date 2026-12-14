@@ -331,7 +331,7 @@ else
         # TPM unlock first, without asking anything (headless): it opens the disk only if the
         # TPM's policy allows this start. Otherwise the passphrase (or the TPM PIN) is asked, and
         # only then is this start's try handed back (D58). How the disk opened is noted for Asima
-        # Maintenance, which warns when TPM unlock stopped working (D60).
+        # OS Manager, which warns when TPM unlock stopped working (D60).
         mkdir -p /run/asimaos
         if [[ ${opts} == *tpm2-device=auto* ]] \
             && /usr/lib/systemd/systemd-cryptsetup attach crypt_pool "${POOL}" none "${opts},headless=true" 2>/dev/null; then
@@ -374,7 +374,7 @@ else
 
     open_usr "${SLOTS}/usr_${VERSION}.erofs" "${SLOTS}/verity_${VERSION}.img"
 
-    # A reset scheduled in Asima Maintenance runs now, before anything of the old system is used.
+    # A reset scheduled in Asima OS Manager runs now, before anything of the old system is used.
     if [[ -f ${DATA}/flags/reset.plan ]] && grep -q '"scheduled": true' "${DATA}/flags/reset.json" 2>/dev/null; then
         log "resetting to a fresh installation of Asima OS ${VERSION}"
         cp "${DATA}/flags/reset.plan" /run/asimaos-reset.plan
@@ -385,7 +385,7 @@ else
         mount -t btrfs -o "rw,${BTRFS_OPTS},subvol=/@data" "${POOL}" "${DATA}"
     fi
 
-    # Asima Maintenance → System changes: factory versions restored now, never while /etc is
+    # Asima OS Manager → System changes: factory versions restored now, never while /etc is
     # mounted: one file (restore-etc), or every setting for "Reset settings" (reset-settings-etc).
     # Each line is a path relative to /etc, checked by asimaos-maintenanced.
     for list in restore-etc reset-settings-etc; do
@@ -401,7 +401,7 @@ else
     # After a failed update whose migration steps had changed the system, the settings
     # and the system state go back to the snapshot taken before it (asimaos-updaterd marks this
     # after the fallback). /home is never touched; the failed starts' journal and crash records
-    # stay for Asima Maintenance. Nothing here may stop the start: failures are only logged.
+    # stay for Asima OS Manager. Nothing here may stop the start: failures are only logged.
     if [[ -s ${DATA}/flags/rollback ]]; then
         rollback_state "$(head -n1 "${DATA}/flags/rollback")" || log "settings stay as they are"
         rm -f "${DATA}/flags/rollback"
@@ -465,7 +465,7 @@ else
 
     # The 2 GB emergency reserve (docs/architecture.md §5): made with fallocate once the pool has room
     # for it (the first start), released here when the disk is so full that the system could not
-    # start or be cleaned up. Asima Maintenance shows both (health check "reserve").
+    # start or be cleaned up. Asima OS Manager shows both (health check "reserve").
     reserve() {
         local ballast=/run/initramfs/reserve/.emergency_ballast free meta_free
         read -r free meta_free < <(btrfs filesystem usage -b /run/initramfs/reserve 2>/dev/null | awk '

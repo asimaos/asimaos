@@ -531,7 +531,7 @@ async fn main() -> anyhow::Result<()> {
     let builder = if session { connection::Builder::session()? } else { connection::Builder::system()? };
     let conn = builder.name(NAME)?.serve_at(PATH, service)?.build().await?;
     // The ESP is mounted only while the service runs: it exits after 5 idle minutes and
-    // D-Bus starts it again on the next call. Backups and restores run in their own units.
+    // D-Bus starts it again on the next call.
     let idle = if session { Duration::ZERO } else { Duration::from_secs(300) };
     asimaos_svc::idle::exit_when_idle(&conn, asimaos_svc::idle::after(idle), rescuestick::busy);
     std::future::pending::<()>().await;

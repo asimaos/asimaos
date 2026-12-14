@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Asima OS Cosmic LTS: Asima Maintenance → System changes → "Reset settings", the person's part.
+# Asima OS Cosmic LTS: Asima OS Manager → System changes → "Reset settings", the person's part.
 # The desktop goes back to plain COSMIC as shipped: its settings, those of the apps that come with
 # it, and the add-ons installed since (themes, icons, cursors, wallpapers, GTK and Qt theme
 # settings). Nothing is deleted: the old files move to ~/.local/share/asimaos/old-settings/<date>/

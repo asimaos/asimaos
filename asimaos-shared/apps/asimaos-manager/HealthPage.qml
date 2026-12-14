@@ -245,7 +245,7 @@ DPage {
                 tone: "error"
                 title: disk.modelData.passed === false ? qsTr("The disk says it is failing") : qsTr("The disk reports new errors")
                 text: disk.modelData.passed === false
-                      ? qsTr("Copy your files to another disk now and replace this one. Asima OS Manager's backup does it for you.")
+                      ? qsTr("Copy your files to another disk now and replace this one. Setup Asima can suggest a backup app for another drive.")
                       : qsTr("%n new error(s) since %1. A disk whose errors keep growing often fails soon: keep a backup and plan to replace it.", "", disk.modelData.newErrors)
                             .arg(disk.modelData.since)
             }

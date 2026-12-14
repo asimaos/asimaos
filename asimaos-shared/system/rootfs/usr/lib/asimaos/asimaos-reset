@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # Asima OS reset (D7, D12, D13): runs inside the initramfs, called by asimaos-early-mount when
-# Asima Maintenance scheduled a reset, and in Asima Rescue (its own copy, asimaos-engine's
+# Asima OS Manager scheduled a reset, and in Asima Rescue (its own copy, asimaos-engine's
 # factory-reset). Afterwards the computer is a fresh installation of the running version that starts
 # with the set-up, which asks for the account (D59; a plan from before Stable 1.12 carries a
 # ready-made account instead).
@@ -111,7 +111,7 @@ reset_start_menu() {
             > "${esp}/loader/entries/asimaos-rescue.conf"
     fi
     # The start menu as a fresh installation has it (boot.rs loader_conf(false, DEFAULT_ORDER), as
-    # the installer writes it): the choices made in Asima Maintenance (the menu at every start, the
+    # the installer writes it): the choices made in Asima OS Manager (the menu at every start, the
     # order) don't survive a factory reset.
     printf '# Asima OS: the entry on top starts by itself; a version that keeps failing falls back to\n# the next one (entries without tries left sort last).\n# Hold a key (Space) while the computer starts to see the start menu.\ndefault asimaos-*\ntimeout menu-hidden\neditor no\nconsole-mode keep\n' \
         > "${esp}/loader/loader.conf"
