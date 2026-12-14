@@ -10,7 +10,7 @@ update format, but have separate product identities, signing keys and update cha
 
 | Edition | Published release | Latest tested image | Current source state |
 | --- | --- | --- | --- |
-| Asima OS (Main) | **Stable 1.12** (`2026.12.02.1`) | `2026.12.10.1` | `2026.12.15.1` was built on 15 December with the later source changes and is on asimaos-official's hardware test now; it has not been tested in a VM, published or released |
+| Asima OS (Main) | **Stable 1.12** (`2026.12.02.1`) | `2026.12.10.1` | `2026.12.15.1` was built on 15 December with the later source changes; it has not been tested in a VM or on hardware, published or released |
 | Asima OS Cosmic LTS | **No published release** | `2026.12.10.1`, validated as Beta 1.12 | Configured as Stable 1.12.1 on the stable channel; that rebuild has not been built, tested, published or released |
 
 The full 11–13 December round passed for both editions: shared services and source checks, the OS

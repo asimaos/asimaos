@@ -10,15 +10,15 @@ What comes next and what is still open. What works today and every test result a
 
 | Work | State |
 | --- | --- |
-| Asima OS (Main) | **Stable 1.12** (`2026.12.02.1`) is published. The release rebuild ran on 15 December as `2026.12.15.1`, with the 13 December source changes; it is on asimaos-official's hardware test now. It has not been tested in a VM, published or released. |
+| Asima OS (Main) | **Stable 1.12** (`2026.12.02.1`) is published. The release rebuild ran on 15 December as `2026.12.15.1`, with the 13 December source changes. It has not been tested in a VM or on hardware, published or released. |
 | Asima OS Cosmic LTS | The first Arch build, `2026.12.10.1`, passed the full VM round as Beta 1.12. The source is configured as Stable 1.12.1, but that rebuild has not run, and Stable 1.12.1 has not been tested, published or released. |
 | Shared applications and services | The D69 application set and the D70 Rescue ownership proof are in source and passed the December source checks. |
 | Public Hub and website | The signed source feed and wording are current. Publication remains a separate asimaos-official-approved step. |
 
 ## Next release work
 
-1. **Test `2026.12.15.1` on real hardware** (asimaos-official's round), then run the release VM round for it.
-2. **Rebuild Cosmic LTS** as Stable 1.12.1, after asimaos-official's approval.
+1. **Test `2026.12.15.1`** (asimaos-official's round), then run the release VM round for it.
+2. **Rebuild Cosmic LTS** as Stable 1.12.1: running on 15 December as `2026.12.15.1`.
 3. Run the **complete release VM round** for each rebuilt edition, including services, formatting,
    lint, QML checks, screenshots, installation, Secure Boot, TPM/PIN, reset, own keys, Rescue,
    USB repair, updates and Flathub/Distrobox.
