@@ -4,19 +4,20 @@ Asima OS has two editions: **Asima OS (Main)** with KDE Plasma, and **Asima OS C
 COSMIC and a long-term kernel. They share the same apps, services, installer, Rescue system and
 update format, but have separate product identities, signing keys and update channels.
 
-**Updated 13 December 2026.**
+**Updated 15 December 2026.**
 
 ## Releases
 
 | Edition | Published release | Latest tested image | Current source state |
 | --- | --- | --- | --- |
-| Asima OS (Main) | **Stable 1.12** (`2026.12.02.1`) | `2026.12.10.1` | Stable 1.12; a release rebuild with the latest changes is pending |
+| Asima OS (Main) | **Stable 1.12** (`2026.12.02.1`) | `2026.12.10.1` | `2026.12.15.1` was built on 15 December with the later source changes and is on asimaos-official's hardware test now; it has not been tested in a VM, published or released |
 | Asima OS Cosmic LTS | **No published release** | `2026.12.10.1`, validated as Beta 1.12 | Configured as Stable 1.12.1 on the stable channel; that rebuild has not been built, tested, published or released |
 
 The full 11–13 December round passed for both editions: shared services and source checks, the OS
 build, installed-disk checks, enforced Secure Boot, TPM unlock and PIN, settings and factory reset,
 own Secure Boot keys, Asima Rescue, USB repair, encrypted and plain installation, Flathub and
-Distrobox. These were VM results, not real-hardware results.
+Distrobox. These were VM results, not real-hardware results. The 15 December Main rebuild carries
+the 13 December fixes (the locked root account, the Rescue fixes) and has no VM result yet.
 
 ## What works
 
