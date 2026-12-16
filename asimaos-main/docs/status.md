@@ -4,20 +4,20 @@ Asima OS has two editions: **Asima OS (Main)** with KDE Plasma, and **Asima OS C
 COSMIC and a long-term kernel. They share the same apps, services, installer, Rescue system and
 update format, but have separate product identities, signing keys and update channels.
 
-**Updated 15 December 2026.**
+**Updated 16 December 2026.**
 
 ## Releases
 
-| Edition | Published release | Latest tested image | Current source state |
+| Edition | Published release | Latest validated image | Current source state |
 | --- | --- | --- | --- |
-| Asima OS (Main) | **Stable 1.12** (`2026.12.02.1`) | `2026.12.10.1` | `2026.12.15.1` was built on 15 December with the later source changes; it has not been tested in a VM or on hardware, published or released |
-| Asima OS Cosmic LTS | **No published release** | `2026.12.10.1`, validated as Beta 1.12 | Configured as Stable 1.12.1 on the stable channel; that rebuild has not been built, tested, published or released |
+| Asima OS (Main) | **None complete** | `2026.12.10.1` | The `2026.12.15.1` files were built, tested in a VM locally, then removed locally and from the Internet Archive on 16 December at asimaos-official's request; the feed is empty and SourceForge lacks the large files |
+| Asima OS Cosmic LTS | **None** | `2026.12.10.1`, validated as Beta 1.12 | The `2026.12.15.1` files were built, partly exercised in a VM locally, then removed locally and from the Internet Archive on 16 December at asimaos-official's request; the feed is empty |
 
-The full 11–13 December round passed for both editions: shared services and source checks, the OS
+The 11–13 December round passed for both editions: shared services and source checks, the OS
 build, installed-disk checks, enforced Secure Boot, TPM unlock and PIN, settings and factory reset,
 own Secure Boot keys, Asima Rescue, USB repair, encrypted and plain installation, Flathub and
-Distrobox. These were VM results, not real-hardware results. The 15 December Main rebuild carries
-the 13 December fixes (the locked root account, the Rescue fixes) and has no VM result yet.
+Distrobox. These were VM results, not real-hardware results. Local rebuilds on 16 December were
+used for checks, but their artifacts were removed and are not release candidates.
 
 ## What works
 
@@ -45,7 +45,7 @@ the 13 December fixes (the locked root account, the Rescue fixes) and has no VM 
 | Internal and external displays, HDR and VRR | Partly verified; external-monitor DDC/CI and multi-monitor checks remain open |
 | Controllers | Partly verified; the wired EvoFox Elite X2 is detected but still needs a working-driver check |
 | Secure Boot, TPM/PCR tiers, rotation and tamper refusal | Partly verified in VM; current real-hardware checks remain open |
-| Updates, forced faults and rollback on the pending release images | Open for the pending builds |
+| Updates, forced faults and rollback on the next release images | Open |
 | Asima Rescue and USB repair on physical firmware | Open |
 
 A VM pass is never reported as a hardware pass. The detailed matrix and evidence boundaries are in

@@ -4,12 +4,12 @@
 built to be installed once and keep working: every update is a complete, verified system, and a
 version that doesn't start goes back to the one before it by itself after five failed starts.
 
-> **Stable 1.12 is the first public release.** It is still being developed and tested further; check
-> [what works today](docs/status.md) before trusting it with anything important.
+> **No complete Asima OS release is currently published.** The last validated test images are kept
+> as evidence, not as downloads. Check [what works today](docs/status.md) before trusting a build.
 
 | | |
 | --- | --- |
-| **Status** | Stable 1.12 released: 2026.12.02.1 ([what works today](docs/status.md), [changes](CHANGELOG.md)) |
+| **Status** | No downloadable release at present; no release has been shipped since the 2026.12.15.1 files were removed on 2026-12-16 ([what works today](docs/status.md), [changes](CHANGELOG.md)) |
 | **Base** | Pinned Arch Linux snapshot 2026/11/14: systemd 262.2, Arch `linux` 7.3.4, KDE Plasma 6.8, KDE Gear 26.08 |
 | **Hardware** | x86_64 PCs with UEFI; laptops, desktops and handhelds; AMD, Intel and NVIDIA graphics |
 | **Desktop** | KDE Plasma 6.8 (Wayland) with KDE's standard look and a standard set of KDE apps |

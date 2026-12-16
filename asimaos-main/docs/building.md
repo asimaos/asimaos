@@ -50,7 +50,10 @@ folder for SELinux (`:Z`), which cuts off a container that is already running.
 
   **Back this folder up.** If it is lost, systems installed from this build can only move to a
   newer version by reinstalling. On a new build machine, restore `build/keys/` from the encrypted
-  archive (secret keys `0600`) before the first build, or the build makes new keys.
+  archive (secret keys `0600`) before the first build, or the build makes new keys. When the keys
+  are kept in a local-only folder outside the workspace, set `ASIMAOS_KEYS_DIR` to that folder
+  before `build.sh`; the builder copies the exact files into `build/keys/` and refuses a different
+  set. Cosmic LTS uses its own folder in the same way.
 
 ## 3. Build
 

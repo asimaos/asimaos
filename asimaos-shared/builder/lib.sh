@@ -86,6 +86,17 @@ sign_outputs() {
     "${AOSUPD}" verify-file --key "${KEYS}/release.pub" "${OUT}/SHA256SUMS"
     "${AOSUPD}" key-info --key "${KEYS}/release.pub" > "${OUT}/${ASIMAOS_ID}-release-key.txt"
     sed -n '/BEGIN/,/END/p' "${OUT}/${ASIMAOS_ID}-release-key.txt" > "${OUT}/${ASIMAOS_ID}-release-key.pem"
+    # The release facts belong to the build, not to the builder's configuration after it. The
+    # release tools read this file, so choosing an older build cannot give it today's release name
+    # or Arch snapshot.
+    local channel="${ASIMAOS_CHANNEL:-$(tr '[:upper:]' '[:lower:]' <<<"${ASIMAOS_RELEASE%% *}")}"
+    cat > "${OUT}/${ASIMAOS_ID}-${V}-release.info" <<EOF
+version=${V}
+product_id=${ASIMAOS_ID}
+channel=${channel}
+name=${ASIMAOS_RELEASE}
+archive_date=${ASIMAOS_ARCHIVE_DATE//\//-}
+EOF
     grep Fingerprint "${OUT}/${ASIMAOS_ID}-release-key.txt"
 }
 

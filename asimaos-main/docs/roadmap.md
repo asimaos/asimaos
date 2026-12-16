@@ -4,29 +4,30 @@ What comes next and what is still open. What works today and every test result a
 [status.md](status.md); what each version changed is in the
 [changelog](../CHANGELOG.md).
 
-**Updated 15 December 2026.**
+**Updated 16 December 2026.**
 
 ## Current state
 
 | Work | State |
 | --- | --- |
-| Asima OS (Main) | **Stable 1.12** (`2026.12.02.1`) is published. The release rebuild ran on 15 December as `2026.12.15.1`, with the 13 December source changes. It has not been tested in a VM or on hardware, published or released. |
-| Asima OS Cosmic LTS | The first Arch build, `2026.12.10.1`, passed the full VM round as Beta 1.12. The source is configured as Stable 1.12.1, but that rebuild has not run, and Stable 1.12.1 has not been tested, published or released. |
+| Asima OS (Main) | **No complete release is published.** The `2026.12.15.1` files were built and locally tested, then removed locally and from the Internet Archive on 16 December at asimaos-official's request. SourceForge still has the small release files but not the ISO or update file, and the feed is empty. |
+| Asima OS Cosmic LTS | **No release is published.** The first Arch build, `2026.12.10.1`, passed the full VM round as Beta 1.12. The later `2026.12.15.1` artifacts were removed locally and from the Internet Archive on 16 December. |
 | Shared applications and services | The D69 application set and the D70 Rescue ownership proof are in source and passed the December source checks. |
-| Public Hub and website | The signed source feed and wording are current. Publication remains a separate asimaos-official-approved step. |
+| Public Hub and website | The signed source feed is empty because no release is currently published. Website deployment and public-repository publication remain separate asimaos-official-approved steps. |
 
 ## Next release work
 
-1. **Test `2026.12.15.1`** (asimaos-official's round), then run the release VM round for it.
-2. **Rebuild Cosmic LTS** as Stable 1.12.1: running on 15 December as `2026.12.15.1`.
-3. Run the **complete release VM round** for each rebuilt edition, including services, formatting,
-   lint, QML checks, screenshots, installation, Secure Boot, TPM/PIN, reset, own keys, Rescue,
-   USB repair, updates and Flathub/Distrobox.
-4. Complete the **real-hardware matrix** that cannot be established in a VM: hybrid graphics,
+1. **Make a new release decision.** The removed `2026.12.15.1` artifacts must not be resurrected under
+   the same version; a fresh version and a fresh release upload are needed.
+2. **Build and test that release** for both editions, including services, formatting, lint, QML
+   checks, screenshots, installation, Secure Boot, TPM/PIN, reset, own keys, Rescue, USB repair,
+   updates and Flathub/Distrobox.
+3. Complete the **real-hardware matrix** that cannot be established in a VM: hybrid graphics,
    VFIO, biometrics, displays, controllers, Secure Boot and TPM/PCR behaviour, key rotation and
    tamper resistance, Rescue and USB repair.
-5. Make the release decision separately from the build and test round. Upload, feed publication,
-   website deployment and public repository publication are further asimaos-official-approved steps.
+4. Publish only after the release is built, tested and approved: upload the large files, verify
+   both hosts, publish the signed feed, then the website. Public repository publication is a
+   separate asimaos-official-approved step.
 
 ## Owner decisions still open
 

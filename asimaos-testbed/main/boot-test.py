@@ -396,6 +396,8 @@ def check_common(vm, version):
     out, _ = vm.run("cat /sys/kernel/security/lsm")
     check("AppArmor among the security modules", "apparmor" in out.split(","), out)
     # Each Asima OS app has its own service, started by D-Bus activation on the first call.
+    dbus_timeout = int(120 * SLOW)
+    command_timeout = int(180 * SLOW)
     for name, app, expect in (("Updater1", "Asima Updater", f'\\"version\\":\\"{version}\\"'),
                               ("Maintenance1", "Asima OS Manager", f'\\"version\\":\\"{version}\\"'),
                               ("Manager1", "Asima OS Manager", '\\"shield\\"'),
@@ -403,13 +405,13 @@ def check_common(vm, version):
         # The apps wait for an answer in the background (up to 10 minutes, apps/common/serviceclient.cpp),
         # so the test waits too; a first answer slower than 10 s is noted, with what the service did.
         unit = f"asimaos-{name.lower().rstrip('1')}d.service"
-        call = f"busctl --timeout=120 --json=short call io.github.asimaos.{name} /io/github/asimaos/{name} io.github.asimaos.{name} Status"
-        out, _ = vm.run(f"s=$(date +%s%N); {call}; echo; echo \"took $(( ($(date +%s%N) - s) / 1000000 )) ms\"", 180)
+        call = f"busctl --timeout={dbus_timeout} --json=short call io.github.asimaos.{name} /io/github/asimaos/{name} io.github.asimaos.{name} Status"
+        out, _ = vm.run(f"s=$(date +%s%N); {call}; echo; echo \"took $(( ($(date +%s%N) - s) / 1000000 )) ms\"", command_timeout)
         took = re.search(r"took (\d+) ms", out)
         ms = int(took.group(1)) if took else 0
         if expect not in out or ms > 10000:
             more, _ = vm.run(f"journalctl -b --no-pager -o short-monotonic -u {unit} | tail -n 25; "
-                             f"s=$(date +%s%N); {call} >/dev/null; echo \"second call: $(( ($(date +%s%N) - s) / 1000000 )) ms\"", 180)
+                             f"s=$(date +%s%N); {call} >/dev/null; echo \"second call: $(( ($(date +%s%N) - s) / 1000000 )) ms\"", command_timeout)
             print(f"         note: {app}'s {name} took {ms / 1000:.1f} s to answer first\n         " + more.replace("\n", "\n         "))
         check(f"{app}'s service answers (D-Bus activation)", expect in out, out[:300])
 
@@ -829,8 +831,14 @@ def test_trust(version):
               and re.search("NVRM|No such device", out, re.I) is not None, out)
 
         print("\n  -- keyboard layout for the start-up passphrase (21 b) --")
-        out, _ = vm.run("localectl set-keymap de; sleep 3; cat /etc/vconsole.conf; "
-                        "tail -c +5 /sys/firmware/efi/efivars/AsimaKeyboard-40956354-ea4c-4e70-bb8d-f7d55625a8bf; echo")
+        # localectl only asks the sync service to watch the file; give it time to write the
+        # firmware variable instead of hoping three seconds is always enough on a loaded VM.
+        out, _ = vm.run("localectl set-keymap de; "
+                        "for i in $(seq 1 30); do "
+                        "  [ -f /sys/firmware/efi/efivars/AsimaKeyboard-40956354-ea4c-4e70-bb8d-f7d55625a8bf ] && break; "
+                        "  sleep 1; "
+                        "done; cat /etc/vconsole.conf; "
+                        "tail -c +5 /sys/firmware/efi/efivars/AsimaKeyboard-40956354-ea4c-4e70-bb8d-f7d55625a8bf; echo", 60)
         check("a new system keyboard layout is stored for the start-up passphrase",
               "XKBLAYOUT=de" in out and re.search(r"^\S+ de \S+$", out, re.M) is not None, out)
 

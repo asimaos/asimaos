@@ -7,10 +7,9 @@ Cosmic LTS is built on Arch by the same shared builder as Asima OS (D71). The ed
 system, installer, Rescue and tester are shared.
 
 The first Arch build, **2026.12.10.1**, passed every suite in the full 11–13 December round. It was
-validated as Beta 1.12. The release rebuild with the 13 December changes ran on 15 December as
-**2026.12.15.1** (Stable 1.12.1): its installer ISO and its signed update file are built, and the
-update file checks out with its own signing identity. It has no virtual-machine round and no
-hardware test yet, so this is not a claim that Stable 1.12.1 has been released.
+validated as Beta 1.12. The later release rebuild, **2026.12.15.1** (Stable 1.12.1), was built and
+partly exercised in a VM on 16 December, then both its local copies and its Internet Archive copies
+were removed at asimaos-official's request. It is not a release and its downloadable files no longer exist.
 
 ## Verified for build 2026.12.10.1
 
@@ -33,6 +32,6 @@ rebuild's test round.
 
 The update manifest carries signed `PRODUCT_ID=asimaos-lts`; Main and Cosmic LTS refuse each other's
 signed updates. LTS release, Secure Boot and TPM signing identities are separate and remain outside
-Git. Both editions' keys are held in asimaos-official's verified encrypted archive.
+Git. The working copies are in the mode-700 Cosmic LTS key store outside the workspace; asimaos-official's encrypted archive remains the off-PC restore copy.
 
 Publication, a feed download offering and the stable release decision remain asimaos-official-approved steps.

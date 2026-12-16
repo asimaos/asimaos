@@ -21,6 +21,36 @@ BUILDER_HASH="$(cat "${SHARED_DIR}/builder/Containerfile" "${SHARED_DIR}/builder
 IMAGE="localhost/asimaos-builder:${ASIMAOS_ARCHIVE_DATE//\//-}-${BUILDER_HASH}"
 
 mkdir -p build/pkgcache build/builder-context
+# The signing keys normally live in this edition's ignored build/keys folder. When they are kept
+# outside the workspace, ASIMAOS_KEYS_DIR names Main's folder and ASIMAOS_KEYS_LTS_DIR names Cosmic
+# LTS's. The selected folder is copied into the build folder before the stages run, so a build
+# cannot silently make a new release identity. A different key already in build/keys stops the
+# build instead of replacing it.
+case ${ASIMAOS_ID:-} in
+    asimaos) KEY_STORE=${ASIMAOS_KEYS_DIR:-} ;;
+    asimaos-lts) KEY_STORE=${ASIMAOS_KEYS_LTS_DIR:-} ;;
+    *) echo "build-edition.sh: unknown product id: ${ASIMAOS_ID:-missing}" >&2; exit 1 ;;
+esac
+if [[ -n ${KEY_STORE} ]]; then
+    [[ ${KEY_STORE} == /* ]] || { echo "build-edition.sh: the external key store must be absolute" >&2; exit 1; }
+    [[ -d ${KEY_STORE} ]] || { echo "build-edition.sh: the external key store is not a directory: ${KEY_STORE}" >&2; exit 1; }
+    [[ -f ${KEY_STORE}/release.key ]] || { echo "build-edition.sh: no release key in ${KEY_STORE}" >&2; exit 1; }
+    if [[ -d build/keys ]]; then
+        mapfile -t source_key_names < <(find "${KEY_STORE}" -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort)
+        mapfile -t build_key_names < <(find build/keys -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort)
+        [[ "${source_key_names[*]}" == "${build_key_names[*]}" ]] \
+            || { echo "build-edition.sh: build/keys and the external key store have different files" >&2; exit 1; }
+        for key_name in "${source_key_names[@]}"; do
+            cmp -s "${KEY_STORE}/${key_name}" "build/keys/${key_name}" \
+                || { echo "build-edition.sh: build/keys/${key_name} differs from the external key store" >&2; exit 1; }
+        done
+    else
+        mkdir -m 700 build/keys
+        cp -p "${KEY_STORE}"/* build/keys/
+    fi
+    chmod 700 build/keys
+    find build/keys -maxdepth 1 -type f -name '*.key' -exec chmod 600 {} +
+fi
 sed "s|@ARCHIVE_DATE@|${ASIMAOS_ARCHIVE_DATE}|g" "${SHARED_DIR}/builder/pacman.conf.in" > build/pacman.conf
 # A local builder/local.conf (not in git) may name faster mirrors in ASIMAOS_CACHE_SERVERS: pacman
 # fetches package files there first (CacheServer), while the package lists stay the snapshot's and
