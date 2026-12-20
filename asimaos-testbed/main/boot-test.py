@@ -592,7 +592,7 @@ def check_start_order(vm):
     keys = dict(re.findall(r"asimaos-(current|backup|rescue|failed)[^:]*\.conf:sort-key (\S+)", out))
     check("start menu in the default order after a good start (current, then Rescue)",
           keys.get("current") == "asimaos-1" and keys.get("rescue") == "asimaos-3", out)
-    maint = "busctl call io.github.asimaos.Maintenance1 /io/github/asimaos/Maintenance1 io.github.asimaos.Maintenance1"
+    maint = "busctl --timeout=300 call io.github.asimaos.Maintenance1 /io/github/asimaos/Maintenance1 io.github.asimaos.Maintenance1"
     out, _ = vm.run(f"{maint} SetStartOrder as 3 rescue current backup && "
                     + esp("grep -h '^sort-key' /boot/loader/entries/asimaos-rescue.conf /boot/loader/entries/asimaos-current*.conf; "
                           "grep -h '^# Order' /boot/loader/loader.conf"), 120)
@@ -982,7 +982,7 @@ def test_trust(version):
 
 # What waits for the next start and what the last start did with the disk's keys (D73): the
 # Status's security part, then whether nothing waits (1) or something does (0).
-KEYS_STATE = ("busctl --json=short call io.github.asimaos.Maintenance1 /io/github/asimaos/Maintenance1 "
+KEYS_STATE = ("busctl --timeout=300 --json=short call io.github.asimaos.Maintenance1 /io/github/asimaos/Maintenance1 "
               "io.github.asimaos.Maintenance1 Status | tr -d '\\\\' | grep -o '\"keys[A-Za-z]*\":[^]}]*[]}]'; "
               "unshare -m /usr/lib/asimaos/asimaos-pool bash -c 'test -e /run/initramfs/reserve/.keys-plan.json; echo $?'")
 
@@ -1073,7 +1073,7 @@ def test_reset(version):
                "&& s.user == \"olduser\") return polkit.Result.YES; });' > /etc/polkit-1/rules.d/00-asimaos-test.rules; "
                "sleep 2")
         before, _ = vm.run("cat /etc/hostname")
-        vm.run("(runuser -u olduser -- busctl call io.github.asimaos.Maintenance1 /io/github/asimaos/Maintenance1 "
+        vm.run("(runuser -u olduser -- busctl --timeout=300 call io.github.asimaos.Maintenance1 /io/github/asimaos/Maintenance1 "
                "io.github.asimaos.Maintenance1 ResetSettings >/tmp/reset-settings.out 2>&1 &)")
         vm.banner(900)
         vm.login(banner_seen=True)
@@ -1097,7 +1097,7 @@ def test_reset(version):
                          f"io.github.asimaos.Maintenance1 PrepareFactoryReset s '{request}'; echo rc=$?", 660)
         check("a fresh account and new disk secrets are staged (a new recovery key comes back)",
               "rc=0" in out and "recoveryKey" in out, out[-400:])
-        vm.run("(busctl call io.github.asimaos.Maintenance1 /io/github/asimaos/Maintenance1 io.github.asimaos.Maintenance1 "
+        vm.run("(busctl --timeout=300 call io.github.asimaos.Maintenance1 /io/github/asimaos/Maintenance1 io.github.asimaos.Maintenance1 "
                "ScheduleFactoryReset >/dev/null 2>&1 &)")
         # The reset runs in the initramfs at the restart (its messages go to the journal, not the
         # console); the fresh account signs in afterwards.
@@ -1514,7 +1514,7 @@ def apply_update(vm, v):
     return out
 
 
-STATUS = ("busctl --json=short call io.github.asimaos.Updater1 /io/github/asimaos/Updater1 io.github.asimaos.Updater1 Status "
+STATUS = ("busctl --timeout=300 --json=short call io.github.asimaos.Updater1 /io/github/asimaos/Updater1 io.github.asimaos.Updater1 Status "
           "| jq -r '.data[0]' | jq -r ")
 
 
@@ -1639,7 +1639,7 @@ def test_updates(vm, v1, v2, v3, make_vm):
           menu.get("current") == ("asimaos-current+0-5.conf", v3) and menu.get("backup") == ("asimaos-backup.conf", v2), str(menu))
     out, _ = vm.run(esp("grep -h '^title' /boot/loader/entries/asimaos-current*.conf"))
     check(f"…its entry says {v3} didn't finish starting", "didn't finish starting" in out, out)
-    out, _ = vm.run(f"busctl --json=short call io.github.asimaos.Maintenance1 /io/github/asimaos/Maintenance1 "
+    out, _ = vm.run(f"busctl --timeout=300 --json=short call io.github.asimaos.Maintenance1 /io/github/asimaos/Maintenance1 "
                     f"io.github.asimaos.Maintenance1 Status | jq -r '.data[0]' | jq -r '.unfinished.version'")
     check(f"…and Asima OS Manager names it", out.strip() == v3, out)
     vm.run(f"{MAINTENANCE} SetDefaultVersion sb {v2} false")
@@ -1648,7 +1648,7 @@ def test_updates(vm, v1, v2, v3, make_vm):
           menu.get("current") == ("asimaos-current.conf", v2) and menu.get("failed", ("", ""))[1] == v3, str(menu))
     out, _ = vm.run("journalctl -b -1 -o cat -u asimaos-desktop-health.service | grep -m1 'asimaos-health'")
     check("the failed start's log says why (no login screen)", "no login screen" in out, out)
-    out, _ = vm.run(f"busctl --json=short call io.github.asimaos.Maintenance1 /io/github/asimaos/Maintenance1 "
+    out, _ = vm.run(f"busctl --timeout=300 --json=short call io.github.asimaos.Maintenance1 /io/github/asimaos/Maintenance1 "
                     f"io.github.asimaos.Maintenance1 Status | jq -r '.data[0]' | jq -r '.crashes[] | .version // \"crash\"'")
     check(f"Asima OS Manager lists the failed starts of {v3} and the kernel crash",
           v3 in out and "crash" in out, out)

@@ -1,0 +1,59 @@
+# Asima OS: light checks on every push to main and every pull request (no keys, no OS builds).
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust services (fmt, clippy, unit tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain (the build's Rust, 1.99.1)
+        run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy && rustup default 1.99.1
+      - name: Format
+        working-directory: asimaos-shared/services
+        run: cargo fmt --check
+      - name: Lints
+        working-directory: asimaos-shared/services
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Face models for the tests (pinned SHA-256)
+        run: bash asimaos-shared/services/asimaos-faced/models/fetch.sh build/models
+      - name: Unit tests
+        working-directory: asimaos-shared/services
+        env:
+          ASIMAOS_FACE_MODELS: ${{ github.workspace }}/build/models
+        run: cargo test --workspace
+
+  shell:
+    name: Shell scripts
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Syntax
+        run: |
+          for f in build.sh test.sh asimaos-main/build.sh asimaos-lts/build.sh asimaos-shared/apps/build.sh asimaos-shared/apps/scripts/*.sh asimaos-shared/builder/*.sh asimaos-shared/builder/stages/*.sh asimaos-shared/builder/fetch-shim.sh asimaos-testbed/main/services/*.sh; do
+            bash -n "$f" || exit 1
+          done
+      - name: ShellCheck (errors only)
+        run: shellcheck -S error build.sh test.sh asimaos-main/build.sh asimaos-lts/build.sh asimaos-shared/apps/build.sh asimaos-shared/apps/scripts/*.sh asimaos-shared/builder/*.sh asimaos-shared/builder/stages/*.sh asimaos-shared/builder/fetch-shim.sh asimaos-testbed/main/services/*.sh
+
+  links:
+    name: Links between the documents
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --no-progress './**/*.md'
+          fail: true

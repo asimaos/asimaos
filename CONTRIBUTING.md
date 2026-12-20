@@ -5,11 +5,11 @@ one signed image, updates are one file, and the person at the computer never has
 
 ## Before you start
 
-- Read [`docs/decisions.md`](docs/decisions.md). It holds the project's decisions and wins wherever
+- Read [`docs/decisions.md`](asimaos-main/docs/decisions.md). It holds the project's decisions and wins wherever
   other documents disagree. Changing one of them is a conversation first, not a pull request.
-- [`docs/architecture.md`](docs/architecture.md) explains how the system fits together,
-  [`apps/DESIGN.md`](../asimaos-shared/apps/DESIGN.md) how the apps look and talk to their services, and
-  [`docs/status.md`](docs/status.md) what works today.
+- [`docs/architecture.md`](asimaos-main/docs/architecture.md) explains how the system fits together,
+  [`apps/DESIGN.md`](asimaos-shared/apps/DESIGN.md) how the apps look and talk to their services, and
+  [`docs/status.md`](asimaos-main/docs/status.md) what works today.
 - Translations are welcome: `../asimaos-shared/apps/i18n/asimaos_<language>.ts`, opened with Qt Linguist.
 - This repository is published from the maintainer's private working repository,
   so a pull request isn't merged here directly: its change is applied there, keeping you as its
@@ -19,7 +19,7 @@ one signed image, updates are one file, and the person at the computer never has
 
 ## Building and testing
 
-[`docs/building.md`](docs/building.md) has everything. In short, all of it runs in rootless Podman
+[`docs/building.md`](asimaos-main/docs/building.md) has everything. In short, all of it runs in rootless Podman
 containers, without sudo:
 
 ```bash

@@ -6,7 +6,7 @@ how changes get in, how a release is made, and how that can grow.
 ## Who decides
 
 The maintainer decides: what Asima OS does, what goes into a version, and when a version is
-released. Every decision and its reason is written down in [`docs/decisions.md`](docs/decisions.md),
+released. Every decision and its reason is written down in [`docs/decisions.md`](asimaos-main/docs/decisions.md),
 which wins wherever other documents disagree. Questions and ideas are welcome in the issues (and in
 the discussions, once they are open); a decision that changes how something works is talked about
 first, then recorded there.
@@ -29,7 +29,7 @@ under the GPL-3.0-or-later, with no sign-off line or extra agreement.
    maintainer, in an encrypted copy, and is never in any repository.
 4. The release goes to the download page and the news, and Asima Hub tells people about it.
 
-[`docs/status.md`](docs/status.md) shows every test and its result.
+[`docs/status.md`](asimaos-main/docs/status.md) shows every test and its result.
 
 ## Becoming a maintainer
 

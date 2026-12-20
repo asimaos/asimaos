@@ -4,12 +4,13 @@
 built to be installed once and keep working: every update is a complete, verified system, and a
 version that doesn't start goes back to the one before it by itself after five failed starts.
 
-> **No complete Asima OS release is currently published.** The last validated test images are kept
-> as evidence, not as downloads. Check [what works today](docs/status.md) before trusting a build.
+> **Asima OS 2026.12.20.1 is out**: Stable 1.12 (Main) and Stable 1.12.1 (Cosmic LTS) passed the
+> full VM round of 20–21 December 2026. Read [what works today](docs/status.md) for the evidence and
+> limits, and download from the [website](https://asimaos.pages.dev/download/) or Asima Hub.
 
 | | |
 | --- | --- |
-| **Status** | No downloadable release at present; no release has been shipped since the 2026.12.15.1 files were removed on 2026-12-16 ([what works today](docs/status.md), [changes](CHANGELOG.md)) |
+| **Status** | 2026.12.20.1, Stable 1.12 (Main) and Stable 1.12.1 (Cosmic LTS), passed the full 20–21 December 2026 VM round ([what works today](docs/status.md), [changes](CHANGELOG.md)) |
 | **Base** | Pinned Arch Linux snapshot 2026/11/14: systemd 262.2, Arch `linux` 7.3.4, KDE Plasma 6.8, KDE Gear 26.08 |
 | **Hardware** | x86_64 PCs with UEFI; laptops, desktops and handhelds; AMD, Intel and NVIDIA graphics |
 | **Desktop** | KDE Plasma 6.8 (Wayland) with KDE's standard look and a standard set of KDE apps |
@@ -148,10 +149,10 @@ asimaos/
 | [Roadmap](docs/roadmap.md) | What comes next, open questions and planned parts |
 | [Guides](docs/guides/README.md) | For people who use it: installing, the key approval, the recovery key, updates, Rescue, testing updates |
 | [Changelog](CHANGELOG.md) | What each version changed |
-| [Contributing](CONTRIBUTING.md) | How to build, test and send changes |
-| [Credits](CREDITS.md) | The projects Asima OS is built from, and the help it had |
-| [How it is run](GOVERNANCE.md) | Who decides, how changes get in, how a version is released |
-| [Code of conduct](CODE_OF_CONDUCT.md) | How we treat each other here |
+| [Contributing](../CONTRIBUTING.md) | How to build, test and send changes |
+| [Credits](../CREDITS.md) | The projects Asima OS is built from, and the help it had |
+| [How it is run](../GOVERNANCE.md) | Who decides, how changes get in, how a version is released |
+| [Code of conduct](../CODE_OF_CONDUCT.md) | How we treat each other here |
 
 ## Out of scope
 
@@ -176,4 +177,4 @@ GPL; please give a changed version a name of its own.
 
 ## License
 
-[GPL-3.0-or-later](LICENSE).
+[GPL-3.0-or-later](../LICENSE).

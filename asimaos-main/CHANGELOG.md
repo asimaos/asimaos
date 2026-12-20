@@ -2,7 +2,7 @@
 
 Versions are `YYYY.MM.DD.N`. What works today and every test result: [docs/status.md](docs/status.md).
 
-## Unreleased
+## 2026.12.20.1 (Stable 1.12 for Asima OS; Stable 1.12.1 for Cosmic LTS)
 
 - **Fewer apps, each doing more (D69).** Asima Maintenance and Asima Manager are one app, **Asima
   OS Manager**: status, health, versions, snapshots, system changes, power and battery, display,
@@ -27,7 +27,7 @@ Versions are `YYYY.MM.DD.N`. What works today and every test result: [docs/statu
   ISO from elsewhere, once it matches the signed list) and Updates (for this computer or another
   one), released separately as 1.12.1.
 - **Asima OS Cosmic LTS**, the second edition (D71): COSMIC and Linux's long-term kernel, built on
-  Arch by the same builder; in testing.
+  Arch by the same builder; Stable 1.12.1.
 - **The shim is pinned** to Fedora's 16.1-7, signed with both Microsoft certificates (2011 and
   2023); a newer one is a decision. The face service's ONNX library is tract 0.23.
 - **The guides** are rewritten and grow to 24, in five sections, for both editions.

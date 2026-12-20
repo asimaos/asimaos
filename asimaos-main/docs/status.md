@@ -4,20 +4,24 @@ Asima OS has two editions: **Asima OS (Main)** with KDE Plasma, and **Asima OS C
 COSMIC and a long-term kernel. They share the same apps, services, installer, Rescue system and
 update format, but have separate product identities, signing keys and update channels.
 
-**Updated 16 December 2026.**
+**Updated 21 December 2026.**
 
 ## Releases
 
-| Edition | Published release | Latest validated image | Current source state |
+| Edition | Current release | Latest validated image | Current source state |
 | --- | --- | --- | --- |
-| Asima OS (Main) | **None complete** | `2026.12.10.1` | The `2026.12.15.1` files were built, tested in a VM locally, then removed locally and from the Internet Archive on 16 December at asimaos-official's request; the feed is empty and SourceForge lacks the large files |
-| Asima OS Cosmic LTS | **None** | `2026.12.10.1`, validated as Beta 1.12 | The `2026.12.15.1` files were built, partly exercised in a VM locally, then removed locally and from the Internet Archive on 16 December at asimaos-official's request; the feed is empty |
+| Asima OS (Main) | **2026.12.20.1**, Stable 1.12 | `2026.12.20.1` | Built and tested in the 20–21 December 2026 VM round; the source is the release source |
+| Asima OS Cosmic LTS | **2026.12.20.1**, Stable 1.12.1 | `2026.12.20.1` | Built and tested in the same 20–21 December 2026 VM round |
 
-The 11–13 December round passed for both editions: shared services and source checks, the OS
+The 20–21 December round passed for both editions: shared services and source checks, the OS
 build, installed-disk checks, enforced Secure Boot, TPM unlock and PIN, settings and factory reset,
 own Secure Boot keys, Asima Rescue, USB repair, encrypted and plain installation, Flathub and
-Distrobox. These were VM results, not real-hardware results. Local rebuilds on 16 December were
-used for checks, but their artifacts were removed and are not release candidates.
+Distrobox. Main passed `vm-disk` 61/61, `vm-secureboot` 18/18, `vm-trust` 20/20, `vm-reset` 8/8,
+`vm-own-keys` 4/4, `vm-rescue` 23/23, `vm-repair` 4/4, `vm-iso` 75/75, `vm-iso-plain` 75/75 and
+`vm-flathub` 4/4 checks; Cosmic LTS passed the same suites (59/59, 18/18, 20/20, 8/8, 4/4, 23/23,
+4/4, 73/73, 73/73, 4/4). These are VM results, not real-hardware results. The earlier 11–13
+December round on `2026.12.10.1` also passed; the 15 December `2026.12.15.1` files were removed on
+16 December and are not reused.
 
 ## What works
 
@@ -29,7 +33,7 @@ used for checks, but their artifacts were removed and are not release candidates
 | Secure Boot through shim, and own Secure Boot keys | Verified in VM; shim path also verified on asimaos-official's laptop | Both editions passed the VM suites; own-key firmware enrolment still needs real AMD and Intel checks |
 | Settings reset, factory reset and Asima Rescue | Verified in VM | Both editions passed; real firmware and physical rescue-media checks remain |
 | Repair from a USB stick | Verified in VM | Both editions passed; a physical-stick run remains |
-| Setup Asima, App Center, Gaming, Updater, OS Manager and Rescue | Implemented and checked in the shared source round | The apps and services passed the December source checks |
+| Setup Asima, App Center, Gaming, Updater, OS Manager and Rescue | Verified in VM | The services and app checks passed for both editions in the 20–21 December round |
 | Flathub and Distrobox | Verified in VM | Both editions passed |
 | Cosmic LTS on real hardware | Open | The VM round is not hardware evidence |
 
@@ -45,7 +49,7 @@ used for checks, but their artifacts were removed and are not release candidates
 | Internal and external displays, HDR and VRR | Partly verified; external-monitor DDC/CI and multi-monitor checks remain open |
 | Controllers | Partly verified; the wired EvoFox Elite X2 is detected but still needs a working-driver check |
 | Secure Boot, TPM/PCR tiers, rotation and tamper refusal | Partly verified in VM; current real-hardware checks remain open |
-| Updates, forced faults and rollback on the next release images | Open |
+| Updates, forced faults and rollback on the current release images | Open |
 | Asima Rescue and USB repair on physical firmware | Open |
 
 A VM pass is never reported as a hardware pass. The detailed matrix and evidence boundaries are in
@@ -79,5 +83,5 @@ the project's private test ledger.
 - **Asima Hub** — the separate optional online app for downloads, USB media, updates and news.
 
 Release builds, the release VM round, real-hardware sign-off, publication and any public repository
-push are separate steps. A configured release name is not evidence that a release was built or
-published.
+push are separate steps. The 20–21 December round is VM evidence; real-hardware validation of
+2026.12.20.1 remains open and is never implied by the VM pass.
