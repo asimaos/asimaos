@@ -1657,6 +1657,18 @@ def test_updates(vm, v1, v2, v3, make_vm):
 
 def main():
     version = conf("ASIMAOS_VERSION")
+    # A flag that only makes sense for another suite must not fall through to the disk test.
+    if "--plain" in sys.argv and "--iso" not in sys.argv:
+        print("boot-test.py: --plain applies only to the ISO test; run it as --iso --plain", file=sys.stderr)
+        sys.exit(2)
+    if "--update" in sys.argv:
+        if "--iso" not in sys.argv:
+            print("boot-test.py: --update applies only to the ISO test; run it as --iso --update V2 V3", file=sys.stderr)
+            sys.exit(2)
+        i = sys.argv.index("--update")
+        if len(sys.argv) < i + 3:
+            print("boot-test.py: --update needs two versions: --iso --update V2 V3", file=sys.stderr)
+            sys.exit(2)
     print(f"(console logs in {BUILD}/test-console-*.log)")
     try:
         if "--iso" in sys.argv:
