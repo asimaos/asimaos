@@ -1,11 +1,11 @@
 # Goals and decisions
 
-asimaos-official's goals and decisions. **This document wins** wherever another document seems to disagree.
+Asima OS's goals and decisions, recorded by asimaos-official. **This document wins** wherever another document seems to disagree.
 How each one is built: [architecture](architecture.md) and [`apps/DESIGN.md`](../../asimaos-shared/apps/DESIGN.md).
 
 ## 1. Goals
 
-Set by the project owner. Every design decision is checked against these.
+Set by asimaos-official. Every design decision is checked against these.
 
 1. **Just works, never breaks.**
 2. **Updates are a simple downloadable file** that users apply.

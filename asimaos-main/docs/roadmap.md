@@ -29,7 +29,7 @@ What comes next and what is still open. What works today and every test result a
    both hosts, publish the signed feed, then the website. Public repository publication is a
    separate asimaos-official-approved step.
 
-## Owner decisions still open
+## Decisions still open
 
 - the public repository layout now that Main and Cosmic LTS share source;
 - whether and when to accept update files signed by another builder;
