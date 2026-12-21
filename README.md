@@ -29,8 +29,9 @@ Two editions share one codebase, one builder and one tester:
 The current release is **2026.12.20.1**: Stable 1.12 for Main and Stable 1.12.1 for Cosmic LTS.
 Both editions passed the full 20–21 December 2026 virtual-machine round. Each edition's status
 document says what is verified and what still needs real hardware; a VM pass is never a hardware
-pass. Downloads and the signed update feed are on the website, with Asima Hub as the optional
-online companion.
+pass. Downloads and the signed update feed are on the website (the release files are on the
+Internet Archive, with a SourceForge mirror to follow), with Asima Hub as the optional online
+companion.
 
 ## Taking part
 

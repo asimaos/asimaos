@@ -13,7 +13,7 @@ What comes next and what is still open. What works today and every test result a
 | Asima OS (Main) | **2026.12.20.1 is out** (Stable 1.12), built and tested in the full 20–21 December VM round. |
 | Asima OS Cosmic LTS | **2026.12.20.1 is out** (Stable 1.12.1), built and tested in the same VM round; real-hardware validation remains open. |
 | Shared applications and services | The D69 application set and the D70 Rescue ownership proof passed the full 20–21 December round for both editions. |
-| Public Hub and website | The signed feed and website carry 2026.12.20.1 for both editions; Asima Hub 1.12.1 is released separately. |
+| Public Hub and website | The signed feed and website carry 2026.12.20.1 for both editions; Asima Hub 1.12.2 is released separately on GitHub Releases; the SourceForge mirror is pending. |
 
 ## Next work
 

@@ -23,5 +23,7 @@ The update manifest carries signed `PRODUCT_ID=asimaos-lts`; Main and Cosmic LTS
 signed updates. LTS release, Secure Boot and TPM signing identities are separate and remain outside
 Git. The working copies are in the mode-700 Cosmic LTS key store outside the workspace; asimaos-official's encrypted archive remains the off-PC restore copy.
 
-The release is published under the fixed names on SourceForge and the Internet Archive, and the
-website's Download page and Asima Hub carry it.
+The release is published under the fixed names on the Internet Archive (`asimaos-lts-stable`), and
+the website's Download page and Asima Hub carry it; the SourceForge mirror is pending. The
+post-release source fixes noted in Main's status document are shared in the repository for the
+next update, without a new image yet.

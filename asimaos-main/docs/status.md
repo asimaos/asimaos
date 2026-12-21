@@ -10,8 +10,8 @@ update format, but have separate product identities, signing keys and update cha
 
 | Edition | Current release | Latest validated image | Current source state |
 | --- | --- | --- | --- |
-| Asima OS (Main) | **2026.12.20.1**, Stable 1.12 | `2026.12.20.1` | Built and tested in the 20–21 December 2026 VM round; the source is the release source |
-| Asima OS Cosmic LTS | **2026.12.20.1**, Stable 1.12.1 | `2026.12.20.1` | Built and tested in the same 20–21 December 2026 VM round |
+| Asima OS (Main) | **2026.12.20.1**, Stable 1.12 | `2026.12.20.1` | Built and tested in the 20–21 December 2026 VM round; post-release source fixes are in the repository for the next update |
+| Asima OS Cosmic LTS | **2026.12.20.1**, Stable 1.12.1 | `2026.12.20.1` | Built and tested in the same 20–21 December 2026 VM round; post-release source fixes are shared in the repository |
 
 The 20–21 December round passed for both editions: shared services and source checks, the OS
 build, installed-disk checks, enforced Secure Boot, TPM unlock and PIN, settings and factory reset,
@@ -21,7 +21,14 @@ Distrobox. Main passed `vm-disk` 61/61, `vm-secureboot` 18/18, `vm-trust` 20/20,
 `vm-flathub` 4/4 checks; Cosmic LTS passed the same suites (59/59, 18/18, 20/20, 8/8, 4/4, 23/23,
 4/4, 73/73, 73/73, 4/4). These are VM results, not real-hardware results. The earlier 11–13
 December round on `2026.12.10.1` also passed; the 15 December `2026.12.15.1` files were removed on
-16 December and are not reused.
+16 December and are not reused. The release files are on the Internet Archive
+(`asimaos-main-stable`, `asimaos-lts-stable`); a SourceForge mirror is pending.
+
+After the release, source fixes are in the repository for the next update: bounded timeouts and
+parallel probes for the manager's status call, a private runtime working folder for MOK exports,
+the user libvirt session for Virtual Machine Manager, XInput interface protocol 03 in the
+controller udev rule, and safer feed/uploader cleanup. They have not been built into a new image
+or tested as one yet; the released `2026.12.20.1` image is unchanged.
 
 ## What works
 

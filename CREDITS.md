@@ -94,7 +94,7 @@ Asima App Center installs them; the stores and registries are run by these proje
   [anyhow](https://github.com/dtolnay/anyhow), [RustCrypto](https://github.com/RustCrypto)'s
   hashes, [ed25519-dalek](https://github.com/dalek-cryptography/curve25519-dalek),
   [image](https://github.com/image-rs/image) and [zstd](https://github.com/gyscos/zstd-rs);
-  `../asimaos-shared/services/Cargo.lock` lists them all.
+  `asimaos-shared/services/Cargo.lock` lists them all.
 - [tract](https://github.com/sonos/tract), by Sonos, and the YuNet (MIT) and SFace (Apache-2.0)
   models from [OpenCV Zoo](https://github.com/opencv/opencv_zoo): face sign-in, on the PC itself.
 - [OpenSSL](https://www.openssl.org/): checking signatures and boot files.
