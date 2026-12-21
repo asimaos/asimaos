@@ -25,7 +25,8 @@ system; they can stay on other disks, and the firmware's start menu picks betwee
 
 ## Check a computer before you install
 
-**Asima Hub** checks a computer for you, on Linux (Windows later), before you install anything: what
+**Asima Hub** checks a computer for you, on Linux and Windows 10/11 (the Windows build is new and not
+yet code-signed), before you install anything: what
 Asima OS will do there, and what it will switch off and why. It never refuses a computer; only
 three things stop an installation, because the computer couldn't start or hold Asima OS:
 

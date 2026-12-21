@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 # The lock screen's Face and Fingerprint buttons show only for what a person set up (asimaos-official,
 # 10 December 2026). Up to 2026.12.02.1 (Stable 1.12) they were on for everyone in
-# /etc/xdg/kscreenlockerrc, and Asima Manager's "Unlocking the screen" rewrote that file, so a computer
+# /etc/xdg/kscreenlockerrc, and Asima OS Manager's "Unlocking the screen" rewrote that file, so a computer
 # whose switch was used keeps its own copy, with the buttons on. This step turns them off there: each
 # person's own kscreenlockerrc now turns on what they set up (asimaos-lock-screen-buttons, at every
 # sign-in). The version before keeps working: its buttons then stay hidden, and the password unlocks.

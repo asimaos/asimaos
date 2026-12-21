@@ -1,17 +1,27 @@
 # Asima OS Cosmic LTS
 
-An image-based Linux operating system for people who want it to work out of the box and keep working for years:
-**COSMIC** on **Arch Linux** with Arch's long-term kernel (`linux-lts`), built like Asima OS by the same builder
-(decision D71, 9 December 2026). "LTS" is Asima OS's own promise: the long-term kernel, a new base every six months
-that has run on Asima OS first, urgent security fixes at once, and the image's automatic fallback and
-rollback.
+Asima OS Cosmic LTS is the long-term edition of Asima OS: an image-based Linux system built on
+Arch Linux with **COSMIC** and Arch's long-term kernel `linux-lts`. It is built by the same shared
+builder, apps and services as Asima OS (Main), with its own release, Secure Boot and TPM signing
+identities and its own slower update channel (decision D71, 9 December 2026).
 
-It is not released yet. See [docs/status.md](docs/status.md) for what is built and what is still to be checked.
+“LTS” is Asima OS's support promise: the long-term kernel, a new base snapshot every six months
+that has already run on Asima OS, urgent security fixes as soon as they are needed, and the image's
+automatic fallback and rollback.
+
+**Current release:** `2026.12.20.1`, Stable 1.12.1. It passed the full virtual-machine round of
+20–21 December 2026, including installation (encrypted and plain), Secure Boot, TPM unlock with PIN,
+reset, Rescue, USB repair and Flathub/Distrobox. Real-hardware validation remains open — see
+[docs/status.md](docs/status.md) for the evidence and limits.
+
+Download from the [website](https://asimaos.pages.dev/download/) or
+[Asima Hub](https://github.com/asimaos/asimaos-hub/releases/latest). Release files are on the
+[Internet Archive](https://archive.org/details/asimaos-lts-stable); a SourceForge mirror is pending.
 
 ## Build
 
-Requirements: x86_64 Linux, rootless Podman, about 60 GB free space, and network access. Run one Asima build
-container at a time.
+Requirements: x86_64 Linux, rootless Podman, about 60 GB free space, and network access. Run one
+Asima build container at a time.
 
 ```bash
 ASIMAOS_EDITION=lts ../asimaos-shared/apps/build.sh dist   # the apps and services, with this edition's identity
@@ -20,8 +30,8 @@ ASIMAOS_EDITION=lts ../asimaos-shared/apps/build.sh dist   # the apps and servic
 ../build.sh lts                                             # or the front door for both editions
 ```
 
-Build output and private keys stay in `build/`, which is never committed. Cosmic LTS's release, Secure Boot and
-TPM PCR keys are its own, separate from Asima OS's.
+Build output and private keys stay in `build/`, which is never committed. Cosmic LTS's release,
+Secure Boot and TPM PCR keys are its own, separate from Asima OS's.
 
 ## Layout
 
@@ -35,7 +45,7 @@ TPM PCR keys are its own, separate from Asima OS's.
   session, the settings reset and the live session.
 - `../asimaos-shared/`: everything else, shared with Asima OS: the builder and its stages, the system files,
   the Rust services (built with `ASIMAOS_PRODUCT=lts`), the Qt/QML apps and the engines.
-- `docs/`: architecture and status.
+- `docs/`: [architecture](docs/architecture.md) and [status](docs/status.md).
 
 ## Licence
 

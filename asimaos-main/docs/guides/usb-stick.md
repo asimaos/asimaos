@@ -5,7 +5,7 @@ stick of 8 GB or more will do. **Everything on the stick is erased.**
 
 The ISO is a whole-disk image: it is written to the stick as it is, not copied onto it as a file.
 
-## With Asima Hub (Linux; Windows later)
+## With Asima Hub (Linux, and Windows 10/11 builds)
 
 Asima Hub downloads the ISO, writes it and checks the stick afterwards, so you know it is good.
 

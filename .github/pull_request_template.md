@@ -6,8 +6,8 @@ applied there with you as its author, and appears here with the next publish. --
 ## Checked
 
 - [ ] `cargo fmt` and `cargo clippy` are clean (Rust)
-- [ ] `../asimaos-shared/apps/build.sh services-test` passes
-- [ ] `../asimaos-shared/apps/build.sh qmllint` is clean, and the screens it touches look right in screenshots, light and dark
-- [ ] A VM test (`../asimaos-testbed/main/boot-test.py`) when it touches start-up, updates, the installer or Rescue
+- [ ] `asimaos-shared/apps/build.sh services-test` passes
+- [ ] `asimaos-shared/apps/build.sh qmllint` is clean, and the screens it touches look right in screenshots, light and dark
+- [ ] A VM test (`asimaos-testbed/main/boot-test.py`) when it touches start-up, updates, the installer or Rescue
 - [ ] The documents that describe it are changed with it (see CONTRIBUTING.md)
 - [ ] No keys, passwords or other secrets in it

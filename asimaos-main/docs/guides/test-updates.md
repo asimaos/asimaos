@@ -10,7 +10,8 @@ as the ISO, so a PC installed from that ISO accepts them.
 | `asimaos-V2-x86_64.aosupd` | The same system as a newer version (`…2`): a good update |
 | `asimaos-V3-x86_64.aosupd` | A newer version again (`…3`) whose login screen never starts, made broken on purpose |
 
-The automated test does the same in a virtual machine: `../asimaos-testbed/main/boot-test.py --iso --update V2 V3`.
+The automated test does the same in a virtual machine. From the repository root:
+`python3 asimaos/asimaos-testbed/main/boot-test.py --iso --update V2 V3`.
 
 ## 1. Install
 

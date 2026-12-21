@@ -22,7 +22,8 @@ Distrobox. Main passed `vm-disk` 61/61, `vm-secureboot` 18/18, `vm-trust` 20/20,
 4/4, 73/73, 73/73, 4/4). These are VM results, not real-hardware results. The earlier 11–13
 December round on `2026.12.10.1` also passed; the 15 December `2026.12.15.1` files were removed on
 16 December and are not reused. The release files are on the Internet Archive
-(`asimaos-main-stable`, `asimaos-lts-stable`); a SourceForge mirror is pending.
+(`asimaos-main-stable`, `asimaos-lts-stable`); the website carries both editions and the signed
+Hub feed, Asima Hub 1.12.2 is on GitHub Releases, and a SourceForge mirror is pending.
 
 After the release, source fixes are in the repository for the next update: bounded timeouts and
 parallel probes for the manager's status call, a private runtime working folder for MOK exports,

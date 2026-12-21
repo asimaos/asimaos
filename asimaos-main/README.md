@@ -20,7 +20,7 @@ version that doesn't start goes back to the one before it by itself after five f
 ## Highlights
 
 - **Built to keep working.** The OS is one verified, read-only image. The start menu keeps the current
-  version and the one before it, for example **"Asima OS 2026.11.18.1 (current)"**; a new version
+  version and the one before it, for example **"Asima OS 2026.12.20.1 (current)"**; a new version
   that fails to start five times goes back to the backup by itself.
 - **Install once.** OS versions are files inside the disk's pool, not fixed partitions, so the
   system can grow without repartitioning. Your files, settings, apps, containers and virtual

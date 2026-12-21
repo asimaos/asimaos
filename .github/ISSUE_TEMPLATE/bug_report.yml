@@ -10,7 +10,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Asima Updater shows it, for example 2026.12.02.1.
+      description: Asima Updater shows it, for example 2026.12.20.1.
     validations:
       required: true
   - type: textarea

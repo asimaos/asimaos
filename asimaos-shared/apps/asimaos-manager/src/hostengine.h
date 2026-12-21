@@ -8,11 +8,12 @@
 
 class ServiceClient;
 
-// This computer as the host of containers and virtual machines (Asima OS Manager, D69; from Asima
-// Dev): their disk use and its limits (D55, through asimaos-maintenanced, which owns the disk), a
-// graphics card kept for virtual machines (a system unit; polkit asks for the administrator's
-// password), and what listens for connections. Making containers and virtual machines is Setup
-// Asima's (DistroShelf, virt-manager). Demo mode: sample disk use and graphics cards.
+// This computer as the host of containers and virtual machines (Asima OS Manager, D69; the storage
+// pages moved from Asima Dev): their disk use and its limits (D55, through asimaos-maintenanced,
+// which owns the disk), a graphics card kept for virtual machines (a system unit; polkit asks for
+// the administrator's password), and what listens for connections. Making containers and virtual
+// machines is Setup Asima's (DistroShelf, virt-manager). Demo mode: sample disk use and graphics
+// cards.
 class HostEngine : public QObject
 {
     Q_OBJECT
