@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Asima OS builder: what every edition's build stages share (inside the builder container). Since D71
 # both editions are built on Arch by the same stages; common.sh (this folder) reads the edition's
 # settings and then this file, and sets:

@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Asima OS build settings, inside the Asima Builder container (Arch), for the edition being built:
 # its folder is /work (asimaos-main or asimaos-lts), asimaos-shared is /shared (read-only). Every
 # stage starts by reading this: the edition's settings (builder/asimaos.conf), what both editions

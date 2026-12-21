@@ -1107,7 +1107,7 @@ fn administrators(group: &str) -> Vec<&str> {
 
 /// Whether `password` gives `hash` (any method libxcrypt knows: yescrypt, SHA-512, …), with
 /// libxcrypt's crypt(), loaded only now: the engine starts on systems without it (Arch's
-/// libcrypt.so.2). A locked or empty hash never matches.
+/// libcrypt.so.2; other distributions ship libcrypt.so.1). A locked or empty hash never matches.
 fn crypt_matches(password: &str, hash: &str) -> bool {
     use std::ffi::{CStr, CString};
     type CryptFn = unsafe extern "C" fn(*const libc::c_char, *const libc::c_char) -> *mut libc::c_char;
@@ -1116,24 +1116,32 @@ fn crypt_matches(password: &str, hash: &str) -> bool {
     }
     let (Ok(pw), Ok(setting)) = (CString::new(password), CString::new(hash)) else { return false };
     // SAFETY: dlopen and dlsym get valid C strings; crypt() gets valid C strings and its result
-    // (its own buffer, or NULL) is read at once, on this one thread.
+    // (its own buffer, or NULL) is read at once, on this one thread. The library stays loaded
+    // while the result is compared.
     unsafe {
-        let lib = libc::dlopen(c"libcrypt.so.2".as_ptr(), libc::RTLD_NOW);
+        let mut lib = libc::dlopen(c"libcrypt.so.2".as_ptr(), libc::RTLD_NOW);
+        if lib.is_null() {
+            lib = libc::dlopen(c"libcrypt.so.1".as_ptr(), libc::RTLD_NOW);
+        }
         if lib.is_null() {
             return false;
         }
         let sym = libc::dlsym(lib, c"crypt".as_ptr());
         if sym.is_null() {
+            libc::dlclose(lib);
             return false;
         }
         let crypt = std::mem::transmute::<*mut libc::c_void, CryptFn>(sym);
         let out = crypt(pw.as_ptr(), setting.as_ptr());
-        if out.is_null() {
-            return false;
-        }
-        let got = CStr::from_ptr(out).to_bytes();
-        // Compared in full, whatever differs (no early exit on the first difference).
-        got.len() == hash.len() && got.iter().zip(hash.as_bytes()).fold(0u8, |d, (a, b)| d | (a ^ b)) == 0
+        let matched = if out.is_null() {
+            false
+        } else {
+            let got = CStr::from_ptr(out).to_bytes();
+            // Compared in full, whatever differs (no early exit on the first difference).
+            got.len() == hash.len() && got.iter().zip(hash.as_bytes()).fold(0u8, |d, (a, b)| d | (a ^ b)) == 0
+        };
+        libc::dlclose(lib);
+        matched
     }
 }
 

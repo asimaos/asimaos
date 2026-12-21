@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Asima OS builder (host side): the stage runner every edition's build.sh sources. The stages are the
 # edition's own (its builder/stages/NN-name.sh) and the shared ones (asimaos-shared/builder/stages),
 # all of them in the order of their numbers; an edition's own stage replaces a shared one with the
