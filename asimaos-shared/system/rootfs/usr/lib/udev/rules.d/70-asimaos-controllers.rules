@@ -10,8 +10,9 @@ ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", DRIVER=="mt
 
 # XInput controllers and 2.4 GHz receivers that xpad doesn't know by ID: they say what they are
 # in their USB interface (vendor class ff, subclass 5d, protocol 01 for a controller, 81 for a
-# wireless receiver), and xpad learns their ID.
-ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="ff", ATTR{bInterfaceSubClass}=="5d", ATTR{bInterfaceProtocol}=="01|81", RUN+="/usr/lib/asimaos/asimaos-controller-bind xinput %k $attr{../idVendor} $attr{../idProduct}"
+# wireless receiver, or 03 on some makers' pads: Asima Gaming's warning treats it as XInput too),
+# and xpad learns their ID.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="ff", ATTR{bInterfaceSubClass}=="5d", ATTR{bInterfaceProtocol}=="01|03|81", RUN+="/usr/lib/asimaos/asimaos-controller-bind xinput %k $attr{../idVendor} $attr{../idProduct}"
 
 # Wired Xbox One-type controllers (their GIP interface: vendor class ff, subclass 47, protocol d0).
 # xpad knows most makers' pads; one it doesn't know is given to xone's wired driver after a few

@@ -507,6 +507,9 @@ def check_everything_on(vm):
           words[:2] == ["666", "1"], out)
     check("development on: libvirt sockets, Podman socket for every user; compilers come from Nix or Distrobox (D28)",
           words[2:5] == ["active", "enabled", "no-compilers"], out)
+    out, _ = vm.run("systemctl --global is-enabled asimaos-libvirt-session.service")
+    check("the user's libvirt session is enabled for Virtual Machine Manager at sign-in",
+          out.strip() == "enabled", out)
     check("split-lock slow-down off (or not on this CPU)", words[5:6] in (["0"], ["none"]), out)
     out, _ = vm.run("swapon --show=NAME --noheadings; systemctl is-active systemd-oomd.service; "
                     "systemctl is-enabled asimaos-snapshot.timer asimaos-scrub.timer "
