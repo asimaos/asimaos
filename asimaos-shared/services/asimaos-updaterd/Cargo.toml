@@ -1,6 +1,6 @@
 [package]
 name = "asimaos-updaterd"
-description = "Asima Updater service: update files and the versions in the start menu (io.github.asimaos.Updater1)"
+description = "Asima Updater service: update files (io.github.asimaos.Updater1)"
 version.workspace = true
 edition.workspace = true
 

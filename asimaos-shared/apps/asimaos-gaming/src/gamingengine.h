@@ -40,7 +40,7 @@ class GamingEngine : public QObject
     Q_PROPERTY(QVariantMap controllerOptions READ controllerOptions NOTIFY changed)
     Q_PROPERTY(QVariantMap handheld READ handheld NOTIFY changed)
     // The games on this computer and the disks they are on (Stable 1.12, GameLibrary):
-    // { games: [...], libraries: [...] }; read when the Games page opens.
+    // { games: [...], libraries: [...] }; read when the Game profiles page opens.
     Q_PROPERTY(QVariantMap library READ library NOTIFY libraryChanged)
 
 public:

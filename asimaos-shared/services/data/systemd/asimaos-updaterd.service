@@ -1,5 +1,5 @@
 [Unit]
-Description=Asima Updater service (update files, versions in the start menu)
+Description=Asima Updater service (update files)
 Documentation=file:///usr/share/doc/asimaos/DESIGN.md
 
 [Service]

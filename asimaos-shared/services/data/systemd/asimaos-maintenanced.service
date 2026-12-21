@@ -1,5 +1,5 @@
 [Unit]
-Description=Asima OS Manager service (health, Secure Boot, disk keys, snapshots, backups, reset)
+Description=Asima OS Manager service (health, Secure Boot, disk keys, snapshots, reset)
 Documentation=file:///usr/share/doc/asimaos/DESIGN.md
 
 [Service]

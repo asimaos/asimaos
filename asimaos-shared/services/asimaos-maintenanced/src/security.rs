@@ -5,6 +5,9 @@
 use anyhow::{bail, ensure, Context, Result};
 use asimaos_svc::{cmd, efi, system, Root};
 use serde_json::{json, Value};
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::time::Duration;
 
 pub const ASIMAOS_KEY: &str = "/usr/share/asimaos/keys/asimaos.der";
 /// TPM unlock with systemd-pcrlock: the helper that keeps the policy in the TPM up to date, and
@@ -21,6 +24,9 @@ pub const TPM_ROTATION: &str = "/var/lib/asimaos/tpm2-rotation.json";
 /// removes them; Asima OS Manager shows what the start did (KEYS_RESULT).
 pub const KEYS_PLAN: &str = "/run/initramfs/reserve/.keys-plan.json";
 pub const KEYS_RESULT: &str = "/var/lib/asimaos/keys-result.json";
+/// The service's own mode-700 runtime directory (RuntimeDirectory= in its unit): private working
+/// files for root go here, never in the world-writable /tmp.
+const SERVICE_WORKDIR: &str = "/run/asimaos-maintenanced";
 
 /// The staged changes. `secret` is the current passphrase or recovery key that proved them (it
 /// opened the disk when they were staged) and unlocks the key slots at the start.
@@ -183,20 +189,7 @@ pub async fn status(root: &Root) -> Value {
     let key = root.path(ASIMAOS_KEY);
     let key_s = key.to_string_lossy().into_owned();
     let mok = cmd::exists("mokutil") && key.is_file();
-    let key_approved =
-        mok && cmd::probe("mokutil", &["--test-key", &key_s]).await.is_some_and(|o| o.contains("already enrolled"));
-    let key_pending = mok && cmd::probe("mokutil", &["--list-new"]).await.is_some_and(|o| o.contains("[key"));
     let encrypted = root.path(&format!("/dev/mapper/{POOL_MAPPING}")).exists();
-    let (mut tpm_enrolled, mut tpm_pin, mut recovery) = (false, false, false);
-    if encrypted && root.is_system() {
-        if let Ok(dev) = luks_device().await {
-            for (_, kind) in keyslots(&dev).await.unwrap_or_default() {
-                tpm_enrolled |= kind == "tpm2";
-                recovery |= kind == "recovery";
-            }
-            tpm_pin = tpm_enrolled && tpm_pins(&luks_meta(&dev).await).iter().any(|&(_, pin)| pin);
-        }
-    }
     let lockdown = std::fs::read_to_string(root.path("/sys/kernel/security/lockdown")).unwrap_or_default();
     let lockdown =
         lockdown.split_whitespace().find(|w| w.starts_with('[')).map(|w| w.trim_matches(['[', ']']).to_string());
@@ -207,9 +200,48 @@ pub async fn status(root: &Root) -> Value {
         .filter(|s| !s.is_empty())
         .map(String::from)
         .collect();
-    let verity = cmd::probe("dmsetup", &["status", "usr"]).await.is_some_and(|o| o.contains(" verity V"));
-    let other_keys = if mok && root.is_system() { other_keys(root).await.unwrap_or_default() } else { Vec::new() };
-    let retire_pending = mok && cmd::probe("mokutil", &["--list-delete"]).await.is_some_and(|o| o.contains("[key"));
+    // The probes are independent and each starts a tool; run them together and let every tool
+    // time out rather than hold Status for ever.
+    let approved = async move {
+        mok && cmd::probe("mokutil", &["--test-key", &key_s]).await.is_some_and(|o| o.contains("already enrolled"))
+    };
+    let pending =
+        async move { mok && cmd::probe("mokutil", &["--list-new"]).await.is_some_and(|o| o.contains("[key")) };
+    let verity_fut = async { cmd::probe("dmsetup", &["status", "usr"]).await.is_some_and(|o| o.contains(" verity V")) };
+    let retiring =
+        async move { mok && cmd::probe("mokutil", &["--list-delete"]).await.is_some_and(|o| o.contains("[key")) };
+    let tpm_state = async {
+        let (mut tpm_enrolled, mut tpm_pin, mut recovery) = (false, false, false);
+        if encrypted && root.is_system() {
+            if let Ok(dev) = luks_device().await {
+                for (_, kind) in keyslots(&dev).await.unwrap_or_default() {
+                    tpm_enrolled |= kind == "tpm2";
+                    recovery |= kind == "recovery";
+                }
+                tpm_pin = tpm_enrolled && tpm_pins(&luks_meta(&dev).await).iter().any(|&(_, pin)| pin);
+            }
+        }
+        (tpm_enrolled, tpm_pin, recovery)
+    };
+    let other_fut = async {
+        if mok && root.is_system() {
+            other_keys(root).await.unwrap_or_default()
+        } else {
+            Vec::new()
+        }
+    };
+    let own_fut = crate::ownkeys::status(root);
+    let ext_fut = extensions(root);
+    let (
+        key_approved,
+        key_pending,
+        verity,
+        retire_pending,
+        (tpm_enrolled, tpm_pin, recovery),
+        other_keys,
+        own_keys,
+        extensions,
+    ) = tokio::join!(approved, pending, verity_fut, retiring, tpm_state, other_fut, own_fut, ext_fut);
     json!({
         "managed": true,
         "secureBoot": efi::secure_boot(root),
@@ -234,9 +266,9 @@ pub async fn status(root: &Root) -> Value {
         "lsms": lsms,
         "verity": verity,
         "otherKeys": other_keys,
-        "ownKeys": crate::ownkeys::status(root).await,
+        "ownKeys": own_keys,
         "retirePending": retire_pending,
-        "extensions": extensions(root).await,
+        "extensions": extensions,
     })
 }
 
@@ -305,13 +337,16 @@ struct MokKey {
 /// The MOK list's keys, exported into `dir` (`mokutil --export` writes MOK-NNNN.der there).
 async fn mok_keys(dir: &std::path::Path) -> Result<Vec<MokKey>> {
     std::fs::create_dir_all(dir)?;
-    let status = tokio::process::Command::new("mokutil")
+    let mut export = tokio::process::Command::new("mokutil");
+    export
         .arg("--export")
         .current_dir(dir)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .status()
+        .kill_on_drop(true);
+    let status = tokio::time::timeout(Duration::from_secs(20), export.status())
         .await
+        .context("mokutil --export timed out")?
         .context("mokutil could not be started")?;
     ensure!(status.success(), "The approved keys could not be read");
     let mut keys = Vec::new();
@@ -323,7 +358,7 @@ async fn mok_keys(dir: &std::path::Path) -> Result<Vec<MokKey>> {
     files.sort();
     for file in files {
         let f = file.to_string_lossy().into_owned();
-        let out = cmd::run(
+        let out = cmd::run_timeout(
             "openssl",
             &[
                 "x509",
@@ -339,6 +374,7 @@ async fn mok_keys(dir: &std::path::Path) -> Result<Vec<MokKey>> {
                 "-nameopt",
                 "utf8,sep_comma_plus",
             ],
+            15,
         )
         .await?;
         let (name, since, sha256) = describe_key(&out.stdout);
@@ -398,8 +434,10 @@ fn built_into(shim: Option<&[u8]>, der: &std::path::Path) -> bool {
 /// however often it was approved ("count"); those built into the shim are marked and can't be
 /// chosen.
 async fn other_keys(root: &Root) -> Result<Vec<Value>> {
-    let dir = std::env::temp_dir().join(format!("asimaos-mok-{}", std::process::id()));
+    let dir = PathBuf::from(SERVICE_WORKDIR).join(format!("mok-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
     let keys = mok_keys(&dir).await;
     let current = key_fingerprint(&root.path(ASIMAOS_KEY)).await.unwrap_or_default();
     let shim = shim_binary(root);
@@ -477,7 +515,8 @@ pub async fn cancel_retire() -> Result<()> {
 
 /// The LUKS2 partition behind the unlocked pool.
 pub async fn luks_device() -> Result<String> {
-    let out = cmd::run("cryptsetup", &["status", POOL_MAPPING]).await.context("This disk isn't encrypted")?;
+    let out =
+        cmd::run_timeout("cryptsetup", &["status", POOL_MAPPING], 15).await.context("This disk isn't encrypted")?;
     out.stdout
         .lines()
         .find_map(|l| l.trim().strip_prefix("device:").map(|d| d.trim().to_string()))
@@ -486,7 +525,7 @@ pub async fn luks_device() -> Result<String> {
 
 /// Enrolled key slots: (slot, kind) with kind password | recovery | tpm2 | fido2 | pkcs11.
 pub async fn keyslots(dev: &str) -> Result<Vec<(u32, String)>> {
-    let out = cmd::run("systemd-cryptenroll", &[dev]).await?;
+    let out = cmd::run_timeout("systemd-cryptenroll", &[dev], 20).await?;
     Ok(out
         .stdout
         .lines()
@@ -682,7 +721,7 @@ async fn opens(dev: &str, slot: u32, pin: Option<&str>) -> bool {
 
 /// The disk's LUKS2 header as JSON (keyslots, tokens).
 async fn luks_meta(dev: &str) -> Value {
-    cmd::run("cryptsetup", &["luksDump", "--dump-json-metadata", dev])
+    cmd::run_timeout("cryptsetup", &["luksDump", "--dump-json-metadata", dev], 20)
         .await
         .ok()
         .and_then(|out| serde_json::from_str(&out.stdout).ok())

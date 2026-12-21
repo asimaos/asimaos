@@ -3,6 +3,7 @@
 
 use anyhow::{bail, Context, Result};
 use std::process::Stdio;
+use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
@@ -46,9 +47,18 @@ pub async fn run(program: &str, args: &[&str]) -> Result<Output> {
     run_with(program, args, None, &[]).await
 }
 
-/// Like `run`, but a failure only means "no answer": for status probes.
+/// Like `run`, but gives up after `secs` seconds. Dropping the future kills the child
+/// (`kill_on_drop` is set above), so a stuck tool cannot hold a service call for ever.
+pub async fn run_timeout(program: &str, args: &[&str], secs: u64) -> Result<Output> {
+    match tokio::time::timeout(Duration::from_secs(secs), run(program, args)).await {
+        Ok(result) => result,
+        Err(_) => bail!("{program} timed out after {secs} s"),
+    }
+}
+
+/// Like `run`, but a failure only means "no answer": for status probes. Gives up after 20 s.
 pub async fn probe(program: &str, args: &[&str]) -> Option<String> {
-    run(program, args).await.ok().map(|o| o.stdout)
+    run_timeout(program, args, 20).await.ok().map(|o| o.stdout)
 }
 
 /// True when `program` can be found in PATH.

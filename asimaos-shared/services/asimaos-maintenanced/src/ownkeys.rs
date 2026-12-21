@@ -168,7 +168,7 @@ async fn der_of(crt: &Path) -> Result<Vec<u8>> {
     let c = crt.to_string_lossy().into_owned();
     let out = crt.with_extension("der");
     let o = out.to_string_lossy().into_owned();
-    cmd::run("openssl", &["x509", "-in", &c, "-outform", "DER", "-out", &o]).await?;
+    cmd::run_timeout("openssl", &["x509", "-in", &c, "-outform", "DER", "-out", &o], 15).await?;
     let der = std::fs::read(&out)?;
     let _ = std::fs::remove_file(&out);
     Ok(der)

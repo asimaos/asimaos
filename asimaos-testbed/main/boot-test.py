@@ -191,10 +191,16 @@ class Vm:
             self.swtpm = subprocess.Popen(["swtpm", "socket", "--tpm2", "--tpmstate", f"dir={TPM_DIR}",
                                            "--ctrl", f"type=unixio,path={sock}", "--terminate"],
                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            for _ in range(50):
+            for _ in range(100):
                 if os.path.exists(sock):
+                    # Let swtpm settle before the firmware's first TPM command; give up if it died.
+                    time.sleep(0.2)
                     break
+                if self.swtpm.poll() is not None:
+                    raise RuntimeError("swtpm exited before its socket appeared")
                 time.sleep(0.1)
+            else:
+                raise RuntimeError("swtpm did not create its socket")
             firmware += ["-chardev", f"socket,id=chrtpm,path={sock}", "-tpmdev", "emulator,id=tpm0,chardev=chrtpm",
                          "-device", f"{TPM_DEVICE},tpmdev=tpm0"]
         # No passphrase (None): the disk must open without one (TPM), or the start waits for it.

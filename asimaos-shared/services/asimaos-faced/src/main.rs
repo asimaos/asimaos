@@ -642,7 +642,7 @@ impl FaceService {
         }
         let uid = uid_of(user).ok_or_else(|| Error::Failed("Unknown user".into()))?;
         let entry = self.tokens.lock().unwrap().remove(token);
-        Ok(entry.is_some_and(|(asimaos-official, given_to, at)| {
+        Ok(entry.is_some_and(|(owner, given_to, at)| {
             owner == uid && (given_to == 0 || given_to == agent) && at.elapsed() < TOKEN_LIFE
         }))
     }
