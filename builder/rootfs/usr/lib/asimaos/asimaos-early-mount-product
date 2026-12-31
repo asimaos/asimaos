@@ -1,0 +1,22 @@
+# Asima OS (Arch, KDE Plasma): this edition's own part of asimaos-early-mount, which reads it in the
+# start-up image (mkinitcpio's asimaos hook carries it). Sourced, never run.
+
+# The name in this edition's Secure Boot certificate (stage 15): the kernel is locked down only
+# where it is approved.
+SECUREBOOT_NAME='Asima OS Secure Boot'
+
+live_session_desktop() {  # <upper dir of /etc> <the live account's home>
+    local up=$1 home=$2 v
+    # Plasma's login manager signs "live" in by itself.
+    printf '[Autologin]\nUser=live\nSession=plasma\n' > "${up}/plasmalogin.conf"
+    # libvirt's factory definitions (D53: on installed systems they live in @vm).
+    mkdir -p "${up}/libvirt" && cp -a /sysroot/usr/share/asimaos/libvirt-definitions/. "${up}/libvirt/" 2>/dev/null || true
+    # The installer is the first thing to see. KDE's Welcome Center opens by itself in live
+    # sessions and at a first sign-in, on top of it: here it counts as seen, with its starter off
+    # (installed systems keep it for the first sign-in). No screen lock without a password.
+    v=$(grep -o -m1 '<release version="[^"]*"' /sysroot/usr/share/metainfo/org.kde.plasma-welcome.appdata.xml 2>/dev/null || true)
+    v=${v#*\"}; v=${v%\"}
+    printf '[General]\nLastSeenVersion=%s\nLiveEnvironment=false\n' "${v}" > "${home}/.config/plasma-welcomerc"
+    printf '[Module-kded_plasma_welcome]\nautoload=false\n' > "${home}/.config/kded6rc"
+    printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' > "${home}/.config/kscreenlockerrc"
+}

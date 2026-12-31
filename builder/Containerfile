@@ -1,0 +1,21 @@
+# Asima Builder container: rootless Arch build environment pinned to the archive snapshot.
+FROM docker.io/archlinux/archlinux:base
+
+COPY pacman.conf /etc/pacman.conf
+
+# -Syuu syncs every package to the pinned snapshot (allows downgrades). tpm2-tss: systemd-measure
+# signs each boot image's PCR 11 values with it (ukify, stage 50, D60). build.sh mounts
+# build/pkgcache as pacman's cache, so what is downloaded once is kept: a build cut off by the
+# network goes on from there, and the stages use the same packages.
+RUN pacman -Syuu --noconfirm \
+        arch-install-scripts \
+        erofs-utils \
+        cryptsetup \
+        btrfs-progs \
+        dosfstools \
+        mtools \
+        systemd-ukify \
+        tpm2-tss \
+        libisoburn \
+        librsvg \
+        imagemagick

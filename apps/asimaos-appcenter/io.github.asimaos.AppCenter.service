@@ -1,0 +1,5 @@
+# Asima App Center's session service starts on demand: Asima Hub's requests (installing the app
+# groups it shows, applying or undoing its look) reach it even when App Center isn't open.
+[D-BUS Service]
+Name=io.github.asimaos.AppCenter
+Exec=/usr/bin/asimaos-appcenter --service

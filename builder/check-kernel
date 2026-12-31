@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+# Asima OS: stop the build when Arch's kernel lacks something the system is built on.
+#
+#   builder/check-kernel VMLINUZ
+#
+# Reads the kernel's own configuration from the image (CONFIG_IKCONFIG: a gzip between the markers
+# IKCFG_ST and IKCFG_ED inside the compressed kernel), so no kernel headers are needed. Each line
+# below says what breaks without the option; "m" (a module) counts as present unless it must be
+# built in.
+import gzip
+import subprocess
+import sys
+
+NEEDED = [
+    # option, built in only, what breaks without it
+    ("CONFIG_EROFS_FS", False, "/usr can't be mounted (EROFS image)"),
+    ("CONFIG_EROFS_FS_ZIP", True, "/usr's compressed EROFS image can't be read"),
+    ("CONFIG_DM_VERITY", False, "/usr isn't verified (dm-verity)"),
+    ("CONFIG_BTRFS_FS", False, "the pool can't be mounted (Btrfs)"),
+    ("CONFIG_OVERLAY_FS", False, "/etc can't be mounted (overlayfs)"),
+    ("CONFIG_EFI_STUB", True, "the kernel can't start from the UKI"),
+    ("CONFIG_MODULE_SIG", True, "drivers aren't checked for a signature"),
+    ("CONFIG_SECURITY_LOCKDOWN_LSM", True, "no kernel lockdown under Secure Boot"),
+    ("CONFIG_INTEGRITY_MACHINE_KEYRING", True, "the Asima OS key (MOK) can't vouch for the NVIDIA driver"),
+    ("CONFIG_LOAD_UEFI_KEYS", True, "the firmware's and MOK keys don't reach the kernel"),
+    ("CONFIG_TCG_TPM", False, "no TPM unlock"),
+    ("CONFIG_TCG_CRB", False, "no TPM unlock on firmware TPMs (CRB)"),
+    ("CONFIG_TCG_TIS", False, "no TPM unlock on TIS chips"),
+    ("CONFIG_SCHED_CLASS_EXT", True, "no gaming CPU schedulers (sched-ext, D44)"),
+    ("CONFIG_BPF_SYSCALL", True, "no sched-ext schedulers (BPF)"),
+    ("CONFIG_CGROUP_BPF", True, "the disk guard's kernel user-slice policy can't load (cgroup BPF)"),
+    ("CONFIG_CGROUP_DEVICE", True, "the disk guard's kernel user-slice policy can't deny block writes"),
+    ("CONFIG_DEBUG_INFO_BTF", True, "the sched-ext schedulers can't load (BTF)"),
+    ("CONFIG_NTSYNC", False, "no NTSYNC for Windows games (D26)"),
+    ("CONFIG_INPUT_UINPUT", False, "no gamepad as mouse, no controller remapping (uinput)"),
+    ("CONFIG_ANDROID_BINDER_IPC_RUST", True, "no Android apps (Waydroid needs binder)"),
+    ("CONFIG_VFIO_PCI", False, "no graphics card for virtual machines (VFIO)"),
+    ("CONFIG_KVM_AMD", False, "no virtual machines on AMD (KVM)"),
+    ("CONFIG_KVM_INTEL", False, "no virtual machines on Intel (KVM)"),
+    ("CONFIG_VIRTIO_PCI", False, "Asima OS doesn't start inside QEMU/KVM (virtio)"),
+    ("CONFIG_VIRTIO_BLK", False, "no disk inside QEMU/KVM"),
+    ("CONFIG_VIRTIO_NET", False, "no network inside QEMU/KVM"),
+    ("CONFIG_DRM_VIRTIO_GPU", False, "no screen inside QEMU/KVM"),
+    ("CONFIG_VIRTIO_FS", False, "no shared folders inside QEMU/KVM (virtiofs)"),
+    ("CONFIG_HYPERV", False, "Asima OS doesn't run under Hyper-V"),
+    ("CONFIG_HYPERV_STORAGE", False, "no disk under Hyper-V"),
+    ("CONFIG_DRM_HYPERV", False, "no screen under Hyper-V"),
+    ("CONFIG_VBOXGUEST", False, "no VirtualBox guest additions"),
+    ("CONFIG_DRM_VMWGFX", False, "no screen under VMware or VirtualBox (VMSVGA)"),
+]
+# Hardware drivers Asima OS takes from the kernel itself rather than from outside (D23), checked
+# so a kernel without them is noticed. Only that hardware loses out, so a missing one is a warning,
+# not a stopped build.
+WANTED = [
+    # Handhelds and consoles (D55, D80)
+    ("CONFIG_SENSORS_GPD", "no fan control or reading on GPD handhelds (gpd-fan, since 6.18)"),
+    ("CONFIG_AYANEO_EC", "no fan, battery and controller settings on AYANEO handhelds (ayaneo-ec)"),
+    ("CONFIG_HID_MSI", "no configuration of the MSI Claw's controls (hid-msi, since 7.3)"),
+    ("CONFIG_HID_LENOVO_GO", "no Legion Go/Go 2 controls (hid-lenovo-go)"),
+    ("CONFIG_HID_LENOVO_GO_S", "no Legion Go S controls (hid-lenovo-go-s)"),
+    ("CONFIG_HID_STEAM", "no Steam Controller or Steam Deck controls (hid-steam)"),
+    ("CONFIG_HID_OXP", "no OneXPlayer/AOKZOE controls (hid-oxp)"),
+    ("CONFIG_OXP_EC", "no OneXPlayer/AOKZOE turbo and platform driver (oxpec)"),
+    ("CONFIG_AMD_SFH_HID", "no sensor/IMU on AMD laptops and handhelds (amd-sfh)"),
+    # Controllers and racing wheels (D55, D80)
+    ("CONFIG_HID_PLAYSTATION", "PlayStation controllers lose their full support"),
+    ("CONFIG_HID_NINTENDO", "Nintendo controllers lose their full support"),
+    ("CONFIG_HID_LOGITECH", "Logitech controllers and receivers lose support (hid-logitech, hid-logitech-hidpp)"),
+    ("CONFIG_HID_RAZER", "Razer controllers and peripherals lose the kernel's fallback driver"),
+    ("CONFIG_HID_ASUS", "ASUS controllers lose support (hid-asus)"),
+    ("CONFIG_HID_THRUSTMASTER", "Thrustmaster wheels lose their in-kernel fallback driver"),
+    ("CONFIG_HID_UNIVERSAL_PIDFF", "no force feedback for generic HID controllers"),
+    ("CONFIG_HID_UCLOGIC", "UC-Logic drawing tablets lose support"),
+    ("CONFIG_HID_NTRIG", "N-Trig touch screens lose support"),
+    ("CONFIG_HID_ELAN", "Elan touchpads lose support"),
+    ("CONFIG_HID_MULTITOUCH", "Windows Precision touchpads and touch screens lose support"),
+    ("CONFIG_HID_GOODIX_SPI", "Goodix touch devices lose support"),
+    # Laptops, tablets and PCs: vendor platform drivers (D80)
+    ("CONFIG_ASUS_WMI", "ASUS laptops/ROG devices lose WMI features"),
+    ("CONFIG_ASUS_ARMOURY", "new ASUS ROG/TUF laptops and ROG Ally lose performance/fan controls (asus-armoury)"),
+    ("CONFIG_ASUS_NB_WMI", "ASUS laptops lose hotkeys and backlight control (asus-nb-wmi)"),
+    ("CONFIG_SENSORS_ASUS_EC", "ASUS laptops lose fan/temperature sensors (asus-ec-sensors)"),
+    ("CONFIG_LENOVO_WMI_GAMEZONE", "Lenovo Legion laptops lose performance/fan controls (lenovo-wmi-gamezone)"),
+    ("CONFIG_LENOVO_WMI_HELPERS", "Lenovo WMI devices lose support"),
+    ("CONFIG_THINKPAD_ACPI", "ThinkPad hotkeys, fan and battery controls lose support"),
+    ("CONFIG_IDEAPAD_LAPTOP", "IdeaPad/Yoga laptops lose hotkeys and power controls"),
+    ("CONFIG_MSI_EC", "MSI laptops lose fan and EC controls"),
+    ("CONFIG_MSI_WMI_PLATFORM", "MSI laptops lose platform profile and fan controls"),
+    ("CONFIG_ACER_WMI", "Acer laptops lose hotkeys and wireless controls"),
+    ("CONFIG_ACERHDF", "Acer laptops lose fan control"),
+    ("CONFIG_DELL_WMI", "Dell laptops lose hotkeys and WMI features"),
+    ("CONFIG_SENSORS_DELL_SMM", "Dell laptops lose fan and temperature sensors"),
+    ("CONFIG_HP_WMI", "HP laptops lose hotkeys and wireless controls"),
+    ("CONFIG_GIGABYTE_WMI", "Gigabyte boards lose WMI fan/board settings"),
+    ("CONFIG_SYSTEM76_ACPI", "System76 laptops lose keyboard, fan and battery controls"),
+    ("CONFIG_SURFACE_AGGREGATOR", "Surface tablets lose battery, platform profile and device support"),
+    ("CONFIG_SURFACE_HID", "Surface touch keyboards and pens lose support"),
+    ("CONFIG_SURFACE_KBD", "Surface keyboards lose support"),
+    ("CONFIG_SURFACE_PLATFORM_PROFILE", "Surface tablets lose performance profiles"),
+    ("CONFIG_SURFACE_HOTPLUG", "Surface hotplug devices lose support"),
+    ("CONFIG_APPLE_GMUX", "Intel MacBooks lose graphics switching"),
+    ("CONFIG_SENSORS_APPLESMC", "Intel MacBooks lose fan and temperature sensors"),
+    ("CONFIG_HID_APPLE", "Apple keyboards/touchpads lose features"),
+    ("CONFIG_HID_APPLETB_KBD", "iPad keyboards lose support"),
+    ("CONFIG_CHARGER_CROS_CONTROL", "no battery charge limit on Framework laptops"),
+    ("CONFIG_CROS_EC_LPC", "ChromeOS/Framework laptops lose embedded-controller support"),
+    ("CONFIG_CROS_EC_CHARDEV", "Framework/Chromebook EC tools lose support"),
+    ("CONFIG_HID_WACOM", "Wacom tablets lose support"),
+    ("CONFIG_TOUCHSCREEN_WACOM_I2C", "Wacom I2C touch screens lose support"),
+    ("CONFIG_TOUCHSCREEN_GOODIX", "Goodix touch screens lose support"),
+    ("CONFIG_TOUCHSCREEN_ELAN", "Elan touch screens lose support"),
+    ("CONFIG_TABLET_SERIAL_WACOM4", "serial Wacom tablets lose support"),
+    # Peripherals: monitors, cameras, printers, scanners, controllers (D80)
+    ("CONFIG_CEC_CORE", "HDMI-CEC TV remotes lose support"),
+    ("CONFIG_DRM_AMDGPU", "AMD GPUs lose their driver"),
+    ("CONFIG_DRM_I915", "Intel GPUs lose their driver"),
+    ("CONFIG_DRM_NOUVEAU", "older NVIDIA GPUs lose their driver"),
+    ("CONFIG_USB_VIDEO_CLASS", "USB webcams lose support (uvcvideo)"),
+    ("CONFIG_VIDEO_INTEL_IPU6", "Intel IPU6 laptop webcams lose support"),
+    ("CONFIG_VIDEO_INTEL_IPU7", "newer Intel IPU7 laptop webcams lose support"),
+    ("CONFIG_INTEL_ISH_HID", "Intel sensors and camera interfaces lose support"),
+    ("CONFIG_HID_SENSOR_HUB", "HID sensor hubs (laptops/tablets) lose support"),
+]
+# Must be in the kernel's list of security modules, or lockdown never switches on.
+LSM = ["lockdown"]
+
+DECOMPRESS = [(b"\x28\xb5\x2f\xfd", ["zstd", "-dcq"]), (b"\x1f\x8b\x08", ["gzip", "-dcq"]), (b"\xfd7zXZ\x00", ["xz", "-dcq"])]
+
+
+def kernel_config(path):
+    data = open(path, "rb").read()
+    for magic, tool in DECOMPRESS:
+        at = data.find(magic)
+        while at >= 0:
+            # Trailing data after the payload is expected: a failing exit is fine when output came.
+            out = subprocess.run(tool, input=data[at:], capture_output=True).stdout
+            start, end = out.find(b"IKCFG_ST"), out.find(b"IKCFG_ED")
+            if 0 <= start < end:
+                return gzip.decompress(out[start + 8:end]).decode()
+            at = data.find(magic, at + 1)
+    sys.exit(f"check-kernel: no configuration found in {path} (CONFIG_IKCONFIG off?)")
+
+
+def main():
+    config = kernel_config(sys.argv[1])
+    values = {}
+    for line in config.splitlines():
+        if line.startswith("CONFIG_") and "=" in line:
+            key, value = line.split("=", 1)
+            values[key] = value.strip('"')
+    missing = []
+    for option, builtin, why in NEEDED:
+        value = values.get(option)
+        if value == "y" or (value == "m" and not builtin):
+            continue
+        missing.append(f"  {option} is {value or 'not set'}{' (must be built in)' if value == 'm' else ''}: {why}")
+    lsms = values.get("CONFIG_LSM", "").split(",")
+    for lsm in LSM:
+        if lsm not in lsms:
+            missing.append(f"  CONFIG_LSM lacks {lsm}: no kernel lockdown under Secure Boot")
+    for option, why in WANTED:
+        if values.get(option) not in ("y", "m"):
+            print(f"check-kernel: WARNING: {option} is {values.get(option) or 'not set'}: {why}", file=sys.stderr)
+    if missing:
+        print("The kernel lacks what Asima OS needs:\n" + "\n".join(missing), file=sys.stderr)
+        sys.exit(1)
+    print(f"check-kernel: all {len(NEEDED)} options and the lockdown LSM are there")
+
+
+if __name__ == "__main__":
+    main()

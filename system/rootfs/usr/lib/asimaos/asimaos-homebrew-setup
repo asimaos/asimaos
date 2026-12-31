@@ -1,0 +1,14 @@
+#!/usr/bin/bash
+# Asima OS (D56): Homebrew on Linux lives in /home/linuxbrew/.linuxbrew, the place its prebuilt
+# programs are made for. Asima App Center sets it up once (asimaos-homebrew-setup@NAME.service,
+# after the administrator's password): this only makes the folder, owned by that person. App
+# Center then gets Homebrew itself, as that person, from the address on its Sources page (no
+# address is fixed here: addresses change, and a version may be used for years).
+set -euo pipefail
+export PATH=/usr/bin   # the real tools: Asima OS's own programs never go through the disk guard (asimaos-guard)
+user=${1:?usage: asimaos-homebrew-setup NAME}
+uid=$(id -u "${user}") || { echo "asimaos-homebrew-setup: no account ${user}" >&2; exit 1; }
+(( uid >= 1000 )) || { echo "asimaos-homebrew-setup: ${user} isn't a person's account" >&2; exit 1; }
+P=/home/linuxbrew/.linuxbrew
+install -d -m 0755 -o "${user}" -g "$(id -gn "${user}")" /home/linuxbrew "${P}" "${P}/bin"
+echo "asimaos-homebrew-setup: Homebrew's folder ${P} is ready for ${user}"

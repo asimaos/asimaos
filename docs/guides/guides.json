@@ -1,0 +1,126 @@
+{
+  "about": "For people who use Asima OS, either flavour: Asima OS (KDE Plasma) and Asima OS Cosmic (COSMIC, the same kernel and base, built Rust-first). The other documents in docs/ are for the people who build it. The website shows these guides under Docs, in these sections and this order.",
+  "sections": [
+    {
+      "title": "Getting started",
+      "guides": [
+        {
+          "file": "how-it-works.md",
+          "description": "Before you start: what makes it different, in a few minutes"
+        },
+        {
+          "file": "editions.md",
+          "description": "Deciding between Asima OS and Asima OS Cosmic"
+        },
+        {
+          "file": "requirements.md",
+          "description": "Before you download"
+        },
+        {
+          "file": "check-a-download.md",
+          "description": "Before you write the ISO to a USB stick"
+        },
+        {
+          "file": "usb-stick.md",
+          "description": "Writing the ISO, on Windows, macOS or Linux"
+        },
+        {
+          "file": "install.md",
+          "description": "Putting Asima OS on a computer"
+        },
+        {
+          "file": "approve-the-key.md",
+          "description": "The first start with Secure Boot, or after a new key"
+        },
+        {
+          "file": "first-start.md",
+          "description": "Your account, then your apps and the look"
+        }
+      ]
+    },
+    {
+      "title": "Everyday use",
+      "guides": [
+        {
+          "file": "apps.md",
+          "description": "Finding and installing software of every kind"
+        },
+        {
+          "file": "updates.md",
+          "description": "Getting a new version, and going back"
+        },
+        {
+          "file": "offline-updates.md",
+          "description": "A computer that can't go online, or several computers at once"
+        },
+        {
+          "file": "snapshots.md",
+          "description": "Getting files and settings back"
+        },
+        {
+          "file": "gaming.md",
+          "description": "Steam, game mode, controllers and handhelds"
+        },
+        {
+          "file": "development.md",
+          "description": "Containers, virtual machines and developer tools"
+        },
+        {
+          "file": "face-and-fingerprint.md",
+          "description": "Unlocking and approving with your face or a finger"
+        }
+      ]
+    },
+    {
+      "title": "Security and privacy",
+      "guides": [
+        {
+          "file": "encryption.md",
+          "description": "The passphrase, unlocking by itself, a PIN"
+        },
+        {
+          "file": "recovery-key.md",
+          "description": "Keeping it, and using it when the passphrase doesn't work"
+        },
+        {
+          "file": "shield.md",
+          "description": "Who can reach this computer on each network"
+        },
+        {
+          "file": "disk-guard.md",
+          "description": "When a command is refused, and how to do disk work safely"
+        }
+      ]
+    },
+    {
+      "title": "When something goes wrong",
+      "guides": [
+        {
+          "file": "wont-start.md",
+          "description": "The automatic fallback, the start menu and the backup version"
+        },
+        {
+          "file": "rescue.md",
+          "description": "Repairing Asima OS without starting it"
+        },
+        {
+          "file": "reset.md",
+          "description": "Undoing your changes, a little or completely"
+        },
+        {
+          "file": "report-a-problem.md",
+          "description": "Asking for help, and telling us what went wrong"
+        }
+      ]
+    },
+    {
+      "title": "For testers",
+      "guides": [
+        {
+          "file": "test-updates.md",
+          "description": "Trying updates, going back and the automatic fallback with a test kit"
+        }
+      ]
+    }
+  ]
+}

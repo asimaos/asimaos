@@ -1,0 +1,13 @@
+[Unit]
+Description=Asima OS: the lock screen's Face and Fingerprint buttons, only for what this person set up
+Documentation=file:///usr/lib/asimaos/asimaos-lock-screen-buttons
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/asimaos/asimaos-lock-screen-buttons
+Slice=background.slice
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,26 @@
+#!/usr/bin/bash
+# Asima OS: the lock screen's Face and Fingerprint buttons for the person signed in (Plasma's
+# kscreenlockerrc [Authenticators], in their own ~/.config). A button shows only for a person who has
+# that method set up, and only while Asima OS Manager's "Unlocking the screen" is on (asimaos-official,
+# 10 December 2026: never shown when not set up); the system-wide default (/etc/xdg) is off. Runs at
+# every sign-in (asimaos-lock-screen-buttons.service) and whenever Asima OS Manager changes a face, a
+# finger or the switch. Anything it cannot find out counts as not set up.
+set -u
+face=false finger=false
+if ! grep -q '^UNLOCK=no' /etc/asimaos/face.conf 2>/dev/null; then
+    # asimaos-faced: the caller's own faces ("as 0" without any).
+    out=$(busctl --system --timeout=15 call io.github.asimaos.Face1 /io/github/asimaos/Face1 \
+        io.github.asimaos.Face1 ListFaces 2>/dev/null)
+    [[ ${out} =~ ^as\ [1-9] ]] && face=true
+    # fprintd: this person's fingers on the reader (an error without any).
+    dev=$(busctl --system --timeout=15 call net.reactivated.Fprint /net/reactivated/Fprint/Manager \
+        net.reactivated.Fprint.Manager GetDefaultDevice 2>/dev/null | sed -n 's/^o "\(.*\)"$/\1/p')
+    if [[ -n ${dev} ]]; then
+        out=$(busctl --system --timeout=15 call net.reactivated.Fprint "${dev}" net.reactivated.Fprint.Device \
+            ListEnrolledFingers s "$(id -un)" 2>/dev/null)
+        [[ ${out} =~ ^as\ [1-9] ]] && finger=true
+    fi
+fi
+kwriteconfig6 --file kscreenlockerrc --group Authenticators --key Face "${face}"
+kwriteconfig6 --file kscreenlockerrc --group Authenticators --key Fingerprint "${finger}"
+echo "the lock screen's buttons: Face ${face}, Fingerprint ${finger}"

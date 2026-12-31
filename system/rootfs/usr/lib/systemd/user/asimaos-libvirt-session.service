@@ -1,0 +1,19 @@
+# Asima OS: the person's own libvirt session socket ($XDG_RUNTIME_DIR/libvirt/virtqemud-sock), so
+# Virtual Machine Manager opened from the app menu finds this session's libvirt instead of starting
+# a private list inside its Flatpak sandbox (D53, D55). libvirt clients use this socket directly.
+[Unit]
+Description=Asima OS: user libvirt session (Virtual Machine Manager)
+Documentation=file:///usr/share/doc/asimaos/architecture.md
+ConditionKernelCommandLine=!asimaos.live
+
+[Service]
+Type=notify-reload
+ExecStart=/usr/bin/virtqemud --timeout=0
+KillMode=process
+Restart=on-failure
+LimitNOFILE=1024:524288
+TasksMax=32768
+LimitMEMLOCK=64M
+
+[Install]
+WantedBy=default.target

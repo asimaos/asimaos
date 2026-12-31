@@ -1,0 +1,38 @@
+#!/usr/bin/bash
+# Asima OS game mode's helpers (Stable 1.12), as on SteamOS, started by asimaos-game-session:
+#   - USB drives and SD cards open by themselves (udisks, as the desktop's device notifier does),
+#     so Steam finds the games on them;
+#   - the power button opens Steam's power menu, and a long press asks to turn off, instead of the
+#     computer going to sleep at once (asimaos-game-powerbutton, holding logind's power-key
+#     inhibitor while game mode runs).
+set -u
+
+systemd-inhibit --what=handle-power-key --who="Asima OS game mode" --why="Steam's power menu" \
+    /usr/lib/asimaos/asimaos-game-powerbutton &
+button=$!
+# Only while game mode's session lasts: logind leaves a session's programs running after it ends
+# (KillUserProcesses=no), so the helpers end themselves, the power button watcher with them.
+trap 'kill "${button}" 2>/dev/null' EXIT
+session=${XDG_SESSION_ID:-}
+in_session() {
+    [[ -z ${session} ]] && return 0
+    [[ $(loginctl show-session "${session}" -p State --value 2>/dev/null) == @(active|online) ]]
+}
+
+declare -A tried=()
+pair='NAME="([^"]*)" FSTYPE="([^"]*)" MOUNTPOINT="([^"]*)" HOTPLUG="([^"]*)" TYPE="([^"]*)"'
+shopt -s extglob
+while sleep 3 && in_session; do
+    while read -r line; do
+        [[ ${line} =~ ${pair} ]] || continue
+        name=${BASH_REMATCH[1]} fs=${BASH_REMATCH[2]} mnt=${BASH_REMATCH[3]} hot=${BASH_REMATCH[4]} type=${BASH_REMATCH[5]}
+        [[ ${type} == part && ${hot} == 1 && -n ${fs} && -z ${mnt} ]] || continue
+        [[ ${fs} == crypto_LUKS || ${fs} == swap || -n ${tried[${name}]:-} ]] && continue
+        tried[${name}]=1          # once per plug-in: a drive that can't be opened isn't asked again
+        udisksctl mount --no-user-interaction -b "${name}" >/dev/null 2>&1
+    done < <(lsblk -nPpo NAME,FSTYPE,MOUNTPOINT,HOTPLUG,TYPE 2>/dev/null)
+    # Unplugged drives may be opened again when they come back.
+    for name in "${!tried[@]}"; do
+        [[ -b ${name} ]] || unset "tried[${name}]"
+    done
+done

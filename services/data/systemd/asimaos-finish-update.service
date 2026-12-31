@@ -1,0 +1,29 @@
+# After a start that counts as good: the start menu is in the person's order again (a new version
+# goes first for its trial), after a fallback it says which version didn't finish starting (D58:
+# nothing moves until you choose in Asima OS Manager), and an update's boot loader and Asima
+# Rescue are installed.
+#
+# DefaultDependencies=no, like systemd-bless-boot.service: otherwise multi-user.target would wait
+# for this unit, which waits for boot-complete.target, which waits for the login-screen check
+# after graphical.target: an ordering loop that systemd breaks by dropping the blessing itself.
+[Unit]
+Description=Asima OS: after a good start (the start menu, boot loader and Rescue from an update)
+Documentation=file:///usr/share/doc/asimaos/DESIGN.md
+DefaultDependencies=no
+Requires=boot-complete.target
+After=boot-complete.target systemd-bless-boot.service sysinit.target basic.target local-fs.target
+Before=shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# The OS's areas only for this service (asimaos-pool, D73).
+ExecStart=/usr/lib/asimaos/asimaos-pool /usr/lib/asimaos/asimaos-updaterd --finish-update
+PrivateMounts=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
