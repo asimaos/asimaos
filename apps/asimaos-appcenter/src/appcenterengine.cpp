@@ -1841,7 +1841,7 @@ void AppCenterEngine::appImageUpdate(const QString &file, const QString &info, s
     // The .zsync file names the newest file's SHA-1 and where it is (relative to itself).
     const auto checkZsync = [this, file, done](const QString &zsyncUrl) {
         QNetworkRequest req{QUrl(zsyncUrl)};
-        req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("AsimaAppCenter/0.1 (+https://github.com/asimaos/asimaos)"));
+        req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("AsimaAppCenter/0.1 (+https://github.com/asimaos/asimaos-kde)"));
         req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
         req.setTransferTimeout(30000);
         auto *reply = m_net.get(req);
@@ -2586,7 +2586,7 @@ void AppCenterEngine::getJson(const QString &url, int maxAgeHours, std::function
     if (cached.exists() && cached.lastModified().secsTo(QDateTime::currentDateTime()) < qint64(maxAgeHours) * 3600)
         return done(fromCache(), true);
     QNetworkRequest req{QUrl(url)};
-    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("AsimaAppCenter/0.1 (+https://github.com/asimaos/asimaos)"));
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("AsimaAppCenter/0.1 (+https://github.com/asimaos/asimaos-kde)"));
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     req.setTransferTimeout(30000);
     QNetworkReply *reply;
