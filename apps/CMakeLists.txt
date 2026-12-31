@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
 # One version for every Asima OS app, shown on each app's About page. It is the public version in
-# this flavour's builder/asimaos.conf (ASIMAOS_VERSION, 2027.01.03 for this build);
+# this product's builder (ASIMAOS_VERSION, 2027.01.03 for this build);
 # ASIMAOS_APPS_VERSION in the
-# environment overrides it (each flavour's builder sets its own).
+# environment overrides it (each product's builder sets its own).
 if(DEFINED ENV{ASIMAOS_APPS_VERSION} AND NOT "$ENV{ASIMAOS_APPS_VERSION}" STREQUAL "")
     set(ASIMAOS_APPS_VERSION "$ENV{ASIMAOS_APPS_VERSION}")
 else()

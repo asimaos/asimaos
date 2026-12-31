@@ -12,7 +12,7 @@ if [[ ${product} == main || ${product} == asimaos ]]; then
 elif [[ ${product} == cosmic || ${product} == asimaos-cosmic || ${product} == lts || ${product} == asimaos-lts ]]; then
     product=cosmic
 else
-    echo "usage: testbed/keys-check.sh __PRODUCT__ KEYDIR" >&2
+    echo "usage: testbed/keys-check.sh main|cosmic KEYDIR" >&2
     exit 2
 fi
 
